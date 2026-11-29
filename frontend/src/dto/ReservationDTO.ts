@@ -3,6 +3,8 @@ export interface CreateReservationDTO {
   hiker_id: string;
   meal_slot_id: string;
   party_size: number;
+  preferences?: string;
+  allergens?: AllergenGroupDTO[];
 }
 
 export interface ReservationDTO {
@@ -14,6 +16,8 @@ export interface ReservationDTO {
   party_size: number;
   status: string;
   created_at: string;
+  preferences?: string;
+  allergens?: AllergenGroupDTO[];
 }
 
 export interface AssignedTableDTO {
@@ -25,4 +29,45 @@ export interface AssignedTableDTO {
 export interface CreateReservationResponseDTO {
   reservation: ReservationDTO;
   tables: AssignedTableDTO[];
+}
+
+export const AllergenType = {
+  GLUTEN_CEREALS: "GLUTEN_CEREALS",
+  CRUSTACEANS: "CRUSTACEANS",
+  EGGS: "EGGS",
+  FISH: "FISH",
+  PEANUTS: "PEANUTS",
+  SOYBEANS: "SOYBEANS",
+  MILK: "MILK",
+  TREE_NUTS: "TREE_NUTS",
+  CELERY: "CELERY",
+  MUSTARD: "MUSTARD",
+  SESAME: "SESAME",
+  SULPHITES: "SULPHITES",
+  LUPIN: "LUPIN",
+  MOLLUSCS: "MOLLUSCS",
+} as const;
+
+export type AllergenType = (typeof AllergenType)[keyof typeof AllergenType];
+
+export const ALLERGEN_LABELS: Record<AllergenType, string> = {
+  [AllergenType.GLUTEN_CEREALS]: "Gluten / Cereals",
+  [AllergenType.CRUSTACEANS]: "Crustaceans",
+  [AllergenType.EGGS]: "Eggs",
+  [AllergenType.FISH]: "Fish",
+  [AllergenType.PEANUTS]: "Peanuts",
+  [AllergenType.SOYBEANS]: "Soybeans",
+  [AllergenType.MILK]: "Milk / Dairy",
+  [AllergenType.TREE_NUTS]: "Tree Nuts",
+  [AllergenType.CELERY]: "Celery",
+  [AllergenType.MUSTARD]: "Mustard",
+  [AllergenType.SESAME]: "Sesame",
+  [AllergenType.SULPHITES]: "Sulphites",
+  [AllergenType.LUPIN]: "Lupin",
+  [AllergenType.MOLLUSCS]: "Molluscs",
+};
+
+export interface AllergenGroupDTO {
+  people_count: number;
+  allergens: AllergenType[];
 }
