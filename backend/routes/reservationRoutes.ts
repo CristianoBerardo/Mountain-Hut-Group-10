@@ -14,6 +14,13 @@ router.get(
   reservationController.getReservations.bind(reservationController),
 );
 router.get(
+  "/hiker/:hikerId",
+  authenticateToken,
+  authorizeRole(UserRole.HIKER, UserRole.EMPLOYEE, UserRole.WARDEN),
+  reservationController.getReservationsByHikerId.bind(reservationController),
+);
+
+router.get(
   "/:id",
   authenticateToken,
   authorizeRole(UserRole.HIKER, UserRole.EMPLOYEE, UserRole.WARDEN),

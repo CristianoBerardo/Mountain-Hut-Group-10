@@ -1,9 +1,15 @@
 import { NextFunction, Request, Response } from "express";
 import { ReservationRepository } from "../repository/ReservationRepository";
 import { UserRepository } from "../repository/UserRepository";
-import { sendReservationConfirmation } from "../services/emailService";
+import {
+  sendReservationConfirmation,
+  sendReservationUpdate,
+} from "../services/emailService";
 import { UserRole } from "../types/UserRole";
 import { assertCanAccessReservation } from "../utils/authorization";
+import {
+  InvalidRequestError,
+} from "../errors/AppError";
 import {
   optionalString,
   positiveInteger,
@@ -32,6 +38,26 @@ export class ReservationController {
       res.status(200).json(result);
     } catch (error) {
       // Preserve typed errors for the shared HTTP error handler.
+      next(error);
+    }
+  }
+
+  /** Return all reservations belonging to the given hiker. HIKERs may only fetch their own. */
+  async getReservationsByHikerId(
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> {
+    try {
+      const hikerId = requiredString(req.params.hikerId, "hikerId");
+      const user = await this.userRepository.getUserByFirebaseUid({
+        firebase_uid: res.locals.user.uid,
+      });
+      assertCanAccessReservation(hikerId, user.id, user.role);
+      const result =
+        await this.reservationRepository.getReservationsByHikerId(hikerId);
+      res.status(200).json(result);
+    } catch (error) {
       next(error);
     }
   }
@@ -132,15 +158,35 @@ export class ReservationController {
     try {
       const id = requiredString(req.params.id, "id");
       const body = requestObject(req.body);
-      const partySize = positiveInteger(body.party_size, "party_size");
-      const allergens = reservationAllergens(body.allergens, partySize);
+
+      // All fields are optional — only validate when present
+      const partySize =
+        body.party_size !== undefined
+          ? positiveInteger(body.party_size, "party_size")
+          : undefined;
+      // Use MAX_SAFE_INTEGER as fallback for allergen validation when party_size
+      // is omitted; the repository will apply the actual current value.
+      const allergens = reservationAllergens(
+        body.allergens,
+        partySize ?? Number.MAX_SAFE_INTEGER,
+      );
       const preferences = optionalString(body.preferences, "preferences");
+
+      if (
+        partySize === undefined &&
+        body.allergens === undefined &&
+        body.preferences === undefined
+      ) {
+        throw new InvalidRequestError(
+          "At least one field to update must be provided (party_size, allergens, preferences)",
+        );
+      }
+
       const user = await this.userRepository.getUserByFirebaseUid({
         firebase_uid: res.locals.user.uid,
       });
       const reservation =
         await this.reservationRepository.getReservationById(id);
-
       assertCanAccessReservation(reservation.hiker_id, user.id, user.role);
 
       const result = await this.reservationRepository.updateReservation(id, {
@@ -148,6 +194,42 @@ export class ReservationController {
         allergens,
         preferences,
       });
+
+      // Send update email — failure must NOT fail the HTTP request
+      try {
+        const hiker = await this.userRepository.getUserById({
+          id: reservation.hiker_id,
+        });
+        if (hiker.role === UserRole.HIKER) {
+          await sendReservationUpdate(hiker.email, {
+            hikerName: hiker.name,
+            hikerSurname: hiker.surname,
+            reservationId: result.reservation.id,
+            date: new Date(result.reservation.starts_at)
+              .toISOString()
+              .slice(0, 10),
+            startsAt: new Date(result.reservation.starts_at).toLocaleTimeString(
+              "it-IT",
+              { hour: "2-digit", minute: "2-digit", timeZone: "UTC" },
+            ),
+            endsAt: new Date(result.reservation.ends_at).toLocaleTimeString(
+              "it-IT",
+              { hour: "2-digit", minute: "2-digit", timeZone: "UTC" },
+            ),
+            partySize: result.reservation.party_size,
+            tables: result.tables.map((t) => ({
+              tableNumber: t.table_number,
+              seatsAssigned: t.seats_assigned,
+            })),
+          });
+        }
+      } catch (emailError) {
+        console.error(
+          "Reservation updated, but failed to send email:",
+          emailError,
+        );
+      }
+
       res.status(200).json(result);
     } catch (error) {
       // Preserve typed errors for the shared HTTP error handler.
