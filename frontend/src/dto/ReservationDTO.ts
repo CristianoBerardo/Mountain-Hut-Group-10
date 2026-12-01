@@ -5,6 +5,30 @@ export interface CreateReservationDTO {
   party_size: number;
 }
 
+export const RESERVATION_ALLERGENS = [
+  "GLUTEN_CEREALS",
+  "CRUSTACEANS",
+  "EGGS",
+  "FISH",
+  "PEANUTS",
+  "SOYBEANS",
+  "MILK",
+  "TREE_NUTS",
+  "CELERY",
+  "MUSTARD",
+  "SESAME",
+  "SULPHITES",
+  "LUPIN",
+  "MOLLUSCS",
+] as const;
+
+export type ReservationAllergen = (typeof RESERVATION_ALLERGENS)[number];
+
+export interface ReservationAllergenGroupDTO {
+  people_count: number;
+  allergens: ReservationAllergen[];
+}
+
 export interface ReservationDTO {
   id: string;
   hiker_id: string;
@@ -14,6 +38,8 @@ export interface ReservationDTO {
   party_size: number;
   status: string;
   created_at: string;
+  allergens: ReservationAllergenGroupDTO[];
+  preferences: string | null;
 }
 
 export interface AssignedTableDTO {
@@ -23,6 +49,17 @@ export interface AssignedTableDTO {
 }
 
 export interface CreateReservationResponseDTO {
+  reservation: ReservationDTO;
+  tables: AssignedTableDTO[];
+}
+
+export interface UpdateReservationDTO {
+  party_size: number;
+  allergens: ReservationAllergenGroupDTO[];
+  preferences: string;
+}
+
+export interface UpdateReservationResponseDTO {
   reservation: ReservationDTO;
   tables: AssignedTableDTO[];
 }
