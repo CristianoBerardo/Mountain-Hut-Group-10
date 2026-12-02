@@ -160,25 +160,30 @@ export class ReservationController {
       const body = requestObject(req.body);
 
       // All fields are optional — only validate when present
+      const mealSlotId =
+        body.meal_slot_id !== undefined
+          ? requiredString(body.meal_slot_id, "meal_slot_id")
+          : undefined;
       const partySize =
         body.party_size !== undefined
           ? positiveInteger(body.party_size, "party_size")
           : undefined;
-      // Use MAX_SAFE_INTEGER as fallback for allergen validation when party_size
-      // is omitted; the repository will apply the actual current value.
-      const allergens = reservationAllergens(
-        body.allergens,
-        partySize ?? Number.MAX_SAFE_INTEGER,
-      );
+      // If party_size is provided, validate allergens upfront before hitting the DB.
+      // When party_size is omitted, validate against reservation.party_size once fetched.
+      let allergens =
+        partySize !== undefined
+          ? reservationAllergens(body.allergens, partySize)
+          : undefined;
       const preferences = optionalString(body.preferences, "preferences");
 
       if (
+        mealSlotId === undefined &&
         partySize === undefined &&
         body.allergens === undefined &&
         body.preferences === undefined
       ) {
         throw new InvalidRequestError(
-          "At least one field to update must be provided (party_size, allergens, preferences)",
+          "At least one field to update must be provided (meal_slot_id, party_size, allergens, preferences)",
         );
       }
 
@@ -189,7 +194,15 @@ export class ReservationController {
         await this.reservationRepository.getReservationById(id);
       assertCanAccessReservation(reservation.hiker_id, user.id, user.role);
 
+      if (partySize === undefined) {
+        allergens = reservationAllergens(
+          body.allergens,
+          reservation.party_size,
+        );
+      }
+
       const result = await this.reservationRepository.updateReservation(id, {
+        meal_slot_id: mealSlotId,
         party_size: partySize,
         allergens,
         preferences,

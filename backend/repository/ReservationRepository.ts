@@ -7,6 +7,7 @@ import { CreateReservationDTO, UpdateReservationDTO } from "../models/dto/Reserv
 import {
   optionalString,
   positiveInteger,
+  requiredString,
   reservationAllergens,
 } from "../utils/requestValidation";
 import { throwRepositoryError } from "./utils/repositoryErrors";
@@ -384,10 +385,11 @@ export class ReservationRepository {
       client?.release();
     }
   }
-  /** Replace a reservation's table assignments and party size atomically. */
+  /** Replace a reservation's slot, table assignments, party size, and requirements atomically. */
   public async updateReservation(
     id: string,
     {
+      meal_slot_id,
       party_size,
       allergens,
       preferences,
@@ -395,13 +397,18 @@ export class ReservationRepository {
   ): Promise<{ reservation: MealReservationDTO; tables: Assignment[] }> {
     let client: PoolClient | undefined;
     let transactionStarted = false;
+    if (meal_slot_id !== undefined) {
+      requiredString(meal_slot_id, "meal_slot_id");
+    }
     if (party_size !== undefined) {
       positiveInteger(party_size, "party_size");
     }
     optionalString(preferences, "preferences");
     try {
       client = await pool.connect();
-      // Fetch existing reservation + slot info
+      await client.query("BEGIN");
+      transactionStarted = true;
+      // Fetch existing reservation + slot info and lock the reservation row
       const resResult = await client.query<ReservationRow & SlotTimes>(
         `SELECT mr.*,
               ms.date::text       AS meal_slot_date,
@@ -409,7 +416,8 @@ export class ReservationRepository {
               ms.ends_at::text    AS meal_slot_ends_at
        FROM meal_reservation mr
        JOIN meal_slot ms ON ms.id = mr.meal_slot_id
-       WHERE mr.id = $1 AND mr.status = 'CONFIRMED'`,
+       WHERE mr.id = $1 AND mr.status = 'CONFIRMED'
+       FOR UPDATE OF mr`,
         [id],
       );
       if (resResult.rows.length === 0) {
@@ -424,12 +432,57 @@ export class ReservationRepository {
           "Cannot modify reservation less than 48 hours before the slot",
         );
       }
-      await client.query("BEGIN");
-      transactionStarted = true;
-      // Lock slot_table rows first to prevent race conditions
+
+      const isSlotChanged =
+        meal_slot_id !== undefined && meal_slot_id !== existing.meal_slot_id;
+      let targetSlotId = existing.meal_slot_id;
+      let targetSlotDate = existing.meal_slot_date;
+      let targetSlotStartsAt = existing.meal_slot_starts_at;
+      let targetSlotEndsAt = existing.meal_slot_ends_at;
+
+      if (isSlotChanged) {
+        const slotResult = await client.query<{
+          id: string;
+          date: string;
+          starts_at: string;
+          ends_at: string;
+        }>(
+          `SELECT id, date::text AS date, starts_at::text AS starts_at, ends_at::text AS ends_at
+           FROM meal_slot WHERE id = $1`,
+          [meal_slot_id],
+        );
+        if (slotResult.rows.length === 0) {
+          throw new NotFoundError("Slot not found");
+        }
+        const targetSlot = slotResult.rows[0];
+
+        if (!isTwoHoursAhead(targetSlot.date, targetSlot.starts_at)) {
+          throw new InvalidRequestError(
+            "Reservations must be made at least 2 hours in advance",
+          );
+        }
+
+        const dupCheck = await client.query(
+          `SELECT id FROM meal_reservation
+           WHERE hiker_id = $1 AND meal_slot_id = $2 AND status = 'CONFIRMED' AND id != $3`,
+          [existing.hiker_id, meal_slot_id, id],
+        );
+        if (dupCheck.rows.length > 0) {
+          throw new InvalidRequestError(
+            "You already have a confirmed reservation for this slot",
+          );
+        }
+
+        targetSlotId = targetSlot.id;
+        targetSlotDate = targetSlot.date;
+        targetSlotStartsAt = targetSlot.starts_at;
+        targetSlotEndsAt = targetSlot.ends_at;
+      }
+
+      // Lock slot_table rows on the target slot to prevent race conditions
       await client.query(
         `SELECT dining_table_id FROM slot_table WHERE meal_slot_id = $1 FOR UPDATE`,
-        [existing.meal_slot_id],
+        [targetSlotId],
       );
 
       const storedAllergens = await client.query<ReservationAllergensDTO>(
@@ -451,10 +504,12 @@ export class ReservationRepository {
           effectivePartySize,
         ) ?? [];
 
-      // Only re-run seat assignment when party_size actually changes
+      // Re-run seat assignment when either slot or party_size changes
+      const isPartySizeChanged =
+        party_size !== undefined && party_size !== existing.party_size;
       let assignments: Assignment[];
-      if (party_size !== undefined && party_size !== existing.party_size) {
-        // Party size changed: treat as new booking — check availability excluding current reservation
+      if (isSlotChanged || isPartySizeChanged) {
+        // Check availability on the target slot, excluding this reservation's seats
         const tableResult = await client.query<{
           dining_table_id: string;
           table_number: number;
@@ -482,18 +537,18 @@ export class ReservationRepository {
            AND dt.is_active = TRUE
          GROUP BY st.dining_table_id, dt.table_number, dt.capacity
          ORDER BY free DESC`,
-          [existing.meal_slot_id, id],
+          [targetSlotId, id],
         );
         const tables = tableResult.rows;
         const totalFree = tables.reduce((sum, t) => sum + Number(t.free), 0);
-        if (totalFree < party_size) {
+        if (totalFree < effectivePartySize) {
           throw new InvalidRequestError(
-            "Not enough seats available for the new party size",
+            "Not enough seats available for the selected slot and party size",
           );
         }
         // Re-run table assignment with MH-01 rules
-        assignments = assignTables(tables, party_size);
-        // Replace reservation_table rows
+        assignments = assignTables(tables, effectivePartySize);
+        // Replace reservation_table rows (releases previous slot's seats when moving slots)
         await client.query(
           `DELETE FROM reservation_table WHERE meal_reservation_id = $1`,
           [id],
@@ -506,7 +561,7 @@ export class ReservationRepository {
           );
         }
       } else {
-        // Party size not changed: keep existing table assignments
+        // Neither slot nor party size changed: keep existing table assignments
         const existingTables = await client.query<Assignment>(
           `SELECT rt.dining_table_id, dt.table_number, rt.seats_assigned
            FROM reservation_table rt
@@ -517,14 +572,15 @@ export class ReservationRepository {
         assignments = existingTables.rows;
       }
 
-      // Update party_size and/or preferences on the reservation
+      // Update meal_slot_id, party_size, and/or preferences on the reservation
       const updated = await client.query<ReservationRow>(
         `UPDATE meal_reservation
-          SET party_size   = $1,
+          SET meal_slot_id = $4,
+              party_size   = $1,
               preferences  = CASE WHEN $2::text IS NOT NULL THEN $2::text ELSE preferences END
           WHERE id = $3
           RETURNING *`,
-        [effectivePartySize, preferences ?? null, id],
+        [effectivePartySize, preferences ?? null, id, targetSlotId],
       );
       if (allergens !== undefined) {
         await client.query(
@@ -548,9 +604,9 @@ export class ReservationRepository {
         reservation: toMealReservation({
           ...updated.rows[0],
           allergens: effectiveAllergens,
-          meal_slot_date: existing.meal_slot_date,
-          meal_slot_starts_at: existing.meal_slot_starts_at,
-          meal_slot_ends_at: existing.meal_slot_ends_at,
+          meal_slot_date: targetSlotDate,
+          meal_slot_starts_at: targetSlotStartsAt,
+          meal_slot_ends_at: targetSlotEndsAt,
         }),
         tables: assignments,
       };

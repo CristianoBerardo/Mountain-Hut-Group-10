@@ -11,6 +11,7 @@ export interface CreateReservationDTO {
 // PATCH /api/v1/reservations/:id  (US6)
 // All fields are optional: only provided fields are updated.
 export interface UpdateReservationDTO {
+  meal_slot_id?: string;
   party_size?: number;
   allergens?: ReservationAllergensDTO[];
   preferences?: string;
