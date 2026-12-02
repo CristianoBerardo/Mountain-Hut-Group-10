@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import {
   getReservationsByHiker,
@@ -66,6 +66,31 @@ function allergenLabel(allergen: ReservationAllergen): string {
     .join(" ");
 }
 
+function hasReservationChanges(
+  reservation: ReservationDTO,
+  draft: UpdateReservationDTO,
+): boolean {
+  const existingAllergens = reservation.allergens
+    .map(
+      (group) =>
+        `${group.people_count}:${[...group.allergens].sort().join(",")}`,
+    )
+    .sort();
+  const updatedAllergens = draft.allergens
+    .map(
+      (group) =>
+        `${group.people_count}:${[...group.allergens].sort().join(",")}`,
+    )
+    .sort();
+
+  return (
+    draft.meal_slot_id !== reservation.meal_slot_id ||
+    draft.party_size !== reservation.party_size ||
+    draft.preferences !== (reservation.preferences ?? "") ||
+    JSON.stringify(updatedAllergens) !== JSON.stringify(existingAllergens)
+  );
+}
+
 function validateUpdate(update: UpdateReservationDTO): string {
   if (!update.meal_slot_id) {
     return "Please choose a date and time for your reservation.";
@@ -119,6 +144,7 @@ function ManageReservations() {
   const [formError, setFormError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [saving, setSaving] = useState(false);
+  const editDialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
     let active = true;
@@ -186,6 +212,14 @@ function ManageReservations() {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    const dialog = editDialogRef.current;
+    if (!dialog) return;
+
+    if (editingId && !dialog.open) dialog.showModal();
+    if (!editingId && dialog.open) dialog.close();
+  }, [editingId]);
 
   function startEditing(reservation: ReservationDTO) {
     setEditingId(reservation.id);
@@ -263,21 +297,25 @@ function ManageReservations() {
     event.preventDefault();
     if (!draft || saving) return;
 
+    const reservation = reservations.find((item) => item.id === reservationId);
+    if (!reservation) {
+      setFormError(
+        "This reservation could not be found. Please reload the page.",
+      );
+      return;
+    }
+
+    if (!hasReservationChanges(reservation, draft)) return;
+
     const validationError = validateUpdate(draft);
     if (validationError) {
       setFormError(validationError);
       return;
     }
 
-    const reservation = reservations.find((item) => item.id === reservationId);
     const selectedSlot = availableSlots.find(
       (slot) => slot.meal_slot_id === draft.meal_slot_id,
     );
-    if (!reservation) {
-      setFormError("This reservation could not be found. Please reload the page.");
-      return;
-    }
-
     const isChangingSlot = draft.meal_slot_id !== reservation.meal_slot_id;
     if (isChangingSlot && !selectedSlot) {
       setFormError(
@@ -321,9 +359,7 @@ function ManageReservations() {
       }
       setReservations((current) =>
         current.map((reservation) =>
-          reservation.id === reservationId
-            ? result.reservation
-            : reservation,
+          reservation.id === reservationId ? result.reservation : reservation,
         ),
       );
       setEditingId(null);
@@ -349,7 +385,9 @@ function ManageReservations() {
       currentTime !== null &&
       slotStartTime(slot) - currentTime >= SLOT_BOOKING_NOTICE_MS,
   );
-  const selectableDates = [...new Set(selectableSlots.map((slot) => slot.date))];
+  const selectableDates = [
+    ...new Set(selectableSlots.map((slot) => slot.date)),
+  ];
 
   return (
     <div className="reservations-page">
@@ -380,6 +418,10 @@ function ManageReservations() {
           {visibleReservations.map((reservation) => {
             const editable = isModifiable(reservation);
             const isEditing = editingId === reservation.id;
+            const hasChanges =
+              isEditing &&
+              draft !== null &&
+              hasReservationChanges(reservation, draft);
             const dateSlots = selectableSlots.filter(
               (slot) => slot.date === selectedDate,
             );
@@ -439,246 +481,283 @@ function ManageReservations() {
                 </dl>
 
                 {isEditing && draft ? (
-                  <form
-                    className="reservation-editor"
-                    onSubmit={(event) => saveChanges(event, reservation.id)}
+                  <dialog
+                    ref={editDialogRef}
+                    className="reservation-edit-dialog"
+                    aria-labelledby="reservation-edit-title"
+                    onClose={() => {
+                      if (editingId) stopEditing();
+                    }}
+                    onCancel={(event) => {
+                      if (saving) event.preventDefault();
+                    }}
+                    onClick={(event) => {
+                      if (event.target === event.currentTarget && !saving) {
+                        stopEditing();
+                      }
+                    }}
                   >
-                    {slotLoadError ? (
-                      <p className="client-error" role="alert">
-                        {slotLoadError}
+                    <div className="reservation-edit-dialog-content">
+                      <h2 id="reservation-edit-title">Edit reservation</h2>
+                      <p className="reservation-edit-dialog-date">
+                        {formatReservationDate(reservation.starts_at)} ·{" "}
+                        {formatReservationTime(reservation.starts_at)} –{" "}
+                        {formatReservationTime(reservation.ends_at)}
                       </p>
-                    ) : (
-                      <>
-                        <div className="reservation-date-time-fields">
-                          <label className="client-field">
-                            <span>New date</span>
-                            <select
-                              value={selectedDate}
-                              onChange={(event) => {
-                                const nextDate = event.target.value;
-                                setSelectedDate(nextDate);
-                                const slotsForDate = selectableSlots.filter(
-                                  (slot) => slot.date === nextDate,
-                                );
-                                const firstAvailable = slotsForDate.find(
-                                  (slot) =>
-                                    slot.available_seats +
+                      <form
+                        className="reservation-editor"
+                        onSubmit={(event) => saveChanges(event, reservation.id)}
+                      >
+                        {slotLoadError ? (
+                          <p className="client-error" role="alert">
+                            {slotLoadError}
+                          </p>
+                        ) : (
+                          <>
+                            <div className="reservation-date-time-fields">
+                              <label className="client-field">
+                                <span>New date</span>
+                                <select
+                                  value={selectedDate}
+                                  onChange={(event) => {
+                                    const nextDate = event.target.value;
+                                    setSelectedDate(nextDate);
+                                    const slotsForDate = selectableSlots.filter(
+                                      (slot) => slot.date === nextDate,
+                                    );
+                                    const firstAvailable = slotsForDate.find(
+                                      (slot) =>
+                                        slot.available_seats +
+                                          (slot.meal_slot_id ===
+                                          reservation.meal_slot_id
+                                            ? reservation.party_size
+                                            : 0) >=
+                                        draft.party_size,
+                                    );
+                                    setDraft((current) =>
+                                      current
+                                        ? {
+                                            ...current,
+                                            meal_slot_id:
+                                              firstAvailable?.meal_slot_id ??
+                                              "",
+                                          }
+                                        : current,
+                                    );
+                                    setFormError("");
+                                  }}
+                                  disabled={
+                                    slotsLoading || selectableDates.length === 0
+                                  }
+                                  required
+                                >
+                                  <option value="">Choose a date</option>
+                                  {selectableDates.map((date) => (
+                                    <option key={date} value={date}>
+                                      {formatSlotDate(date)}
+                                    </option>
+                                  ))}
+                                </select>
+                                {slotsLoading && (
+                                  <small className="reservations-field-hint">
+                                    Loading available dates…
+                                  </small>
+                                )}
+                              </label>
+
+                              <label className="client-field">
+                                <span>New time</span>
+                                <select
+                                  value={draft.meal_slot_id}
+                                  onChange={(event) => {
+                                    setDraft({
+                                      ...draft,
+                                      meal_slot_id: event.target.value,
+                                    });
+                                    setFormError("");
+                                  }}
+                                  disabled={
+                                    slotsLoading ||
+                                    !selectedDate ||
+                                    dateSlots.length === 0
+                                  }
+                                  required
+                                >
+                                  <option value="">Choose a time</option>
+                                  {dateSlots.map((slot) => {
+                                    const seatsAvailable =
+                                      slot.available_seats +
                                       (slot.meal_slot_id ===
                                       reservation.meal_slot_id
                                         ? reservation.party_size
-                                        : 0) >= draft.party_size,
-                                );
-                                setDraft((current) =>
-                                  current
-                                    ? {
-                                        ...current,
-                                        meal_slot_id:
-                                          firstAvailable?.meal_slot_id ?? "",
-                                      }
-                                    : current,
-                                );
-                                setFormError("");
-                              }}
-                              disabled={slotsLoading || selectableDates.length === 0}
-                              required
+                                        : 0);
+                                    const canFitParty =
+                                      seatsAvailable >= draft.party_size;
+
+                                    return (
+                                      <option
+                                        key={slot.meal_slot_id}
+                                        value={slot.meal_slot_id}
+                                        disabled={!canFitParty}
+                                      >
+                                        {formatSlotTime(slot)}
+                                        {!canFitParty
+                                          ? ` (${seatsAvailable} seats available)`
+                                          : ""}
+                                      </option>
+                                    );
+                                  })}
+                                </select>
+                                {selectedDate && dateSlots.length === 0 && (
+                                  <small className="reservations-field-hint">
+                                    No bookable meal times on this date.
+                                  </small>
+                                )}
+                              </label>
+                            </div>
+                            <p className="reservations-field-hint">
+                              Available times must be at least 2 hours ahead.
+                              Availability is checked again when you save.
+                            </p>
+                          </>
+                        )}
+
+                        <label className="client-field">
+                          <span>Party size</span>
+                          <input
+                            type="number"
+                            min={1}
+                            step={1}
+                            value={draft.party_size}
+                            onChange={(event) => {
+                              setDraft({
+                                ...draft,
+                                party_size: Number(event.target.value),
+                              });
+                              setFormError("");
+                            }}
+                            required
+                          />
+                        </label>
+
+                        <fieldset className="reservation-allergen-groups">
+                          <legend>Allergens</legend>
+                          <p className="reservations-field-hint">
+                            Group people who share the same allergens. The total
+                            number of people in these groups must not exceed the
+                            party size.
+                          </p>
+                          {draft.allergens.map((group, index) => (
+                            <fieldset
+                              className="reservation-allergen-group"
+                              key={index}
                             >
-                              <option value="">Choose a date</option>
-                              {selectableDates.map((date) => (
-                                <option key={date} value={date}>
-                                  {formatSlotDate(date)}
-                                </option>
-                              ))}
-                            </select>
-                            {slotsLoading && (
-                              <small className="reservations-field-hint">
-                                Loading available dates…
-                              </small>
-                            )}
-                          </label>
-
-                          <label className="client-field">
-                            <span>New time</span>
-                            <select
-                              value={draft.meal_slot_id}
-                              onChange={(event) => {
-                                setDraft({
-                                  ...draft,
-                                  meal_slot_id: event.target.value,
-                                });
-                                setFormError("");
-                              }}
-                              disabled={
-                                slotsLoading ||
-                                !selectedDate ||
-                                dateSlots.length === 0
-                              }
-                              required
-                            >
-                              <option value="">Choose a time</option>
-                              {dateSlots.map((slot) => {
-                                const seatsAvailable =
-                                  slot.available_seats +
-                                  (slot.meal_slot_id === reservation.meal_slot_id
-                                    ? reservation.party_size
-                                    : 0);
-                                const canFitParty =
-                                  seatsAvailable >= draft.party_size;
-
-                                return (
-                                  <option
-                                    key={slot.meal_slot_id}
-                                    value={slot.meal_slot_id}
-                                    disabled={!canFitParty}
-                                  >
-                                    {formatSlotTime(slot)}
-                                    {!canFitParty
-                                      ? ` (${seatsAvailable} seats available)`
-                                      : ""}
-                                  </option>
-                                );
-                              })}
-                            </select>
-                            {selectedDate && dateSlots.length === 0 && (
-                              <small className="reservations-field-hint">
-                                No bookable meal times on this date.
-                              </small>
-                            )}
-                          </label>
-                        </div>
-                        <p className="reservations-field-hint">
-                          Available times must be at least 2 hours ahead.
-                          Availability is checked again when you save.
-                        </p>
-                      </>
-                    )}
-
-                    <label className="client-field">
-                      <span>Party size</span>
-                      <input
-                        type="number"
-                        min={1}
-                        step={1}
-                        value={draft.party_size}
-                        onChange={(event) => {
-                          setDraft({
-                            ...draft,
-                            party_size: Number(event.target.value),
-                          });
-                          setFormError("");
-                        }}
-                        required
-                      />
-                    </label>
-
-                    <fieldset className="reservation-allergen-groups">
-                      <legend>Allergens</legend>
-                      <p className="reservations-field-hint">
-                        Group people who share the same allergens. The total
-                        number of people in these groups must not exceed the
-                        party size.
-                      </p>
-                      {draft.allergens.map((group, index) => (
-                        <fieldset
-                          className="reservation-allergen-group"
-                          key={index}
-                        >
-                          <legend>Group {index + 1}</legend>
-                          <label className="client-field">
-                            <span>Number of people</span>
-                            <input
-                              type="number"
-                              min={1}
-                              max={draft.party_size}
-                              step={1}
-                              value={group.people_count}
-                              onChange={(event) =>
-                                updateAllergenGroup(index, (current) => ({
-                                  ...current,
-                                  people_count: Number(event.target.value),
-                                }))
-                              }
-                              required
-                            />
-                          </label>
-                          <div className="reservation-allergen-options">
-                            {RESERVATION_ALLERGENS.map((allergen) => (
-                              <label key={allergen}>
+                              <legend>Group {index + 1}</legend>
+                              <label className="client-field">
+                                <span>Number of people</span>
                                 <input
-                                  type="checkbox"
-                                  checked={group.allergens.includes(allergen)}
+                                  type="number"
+                                  min={1}
+                                  max={draft.party_size}
+                                  step={1}
+                                  value={group.people_count}
                                   onChange={(event) =>
                                     updateAllergenGroup(index, (current) => ({
                                       ...current,
-                                      allergens: event.target.checked
-                                        ? [...current.allergens, allergen]
-                                        : current.allergens.filter(
-                                            (item) => item !== allergen,
-                                          ),
+                                      people_count: Number(event.target.value),
                                     }))
                                   }
+                                  required
                                 />
-                                {allergenLabel(allergen)}
                               </label>
-                            ))}
-                          </div>
+                              <div className="reservation-allergen-options">
+                                {RESERVATION_ALLERGENS.map((allergen) => (
+                                  <label key={allergen}>
+                                    <input
+                                      type="checkbox"
+                                      checked={group.allergens.includes(
+                                        allergen,
+                                      )}
+                                      onChange={(event) =>
+                                        updateAllergenGroup(
+                                          index,
+                                          (current) => ({
+                                            ...current,
+                                            allergens: event.target.checked
+                                              ? [...current.allergens, allergen]
+                                              : current.allergens.filter(
+                                                  (item) => item !== allergen,
+                                                ),
+                                          }),
+                                        )
+                                      }
+                                    />
+                                    {allergenLabel(allergen)}
+                                  </label>
+                                ))}
+                              </div>
+                              <button
+                                type="button"
+                                className="reservation-text-button"
+                                onClick={() => removeAllergenGroup(index)}
+                              >
+                                Remove group
+                              </button>
+                            </fieldset>
+                          ))}
                           <button
                             type="button"
-                            className="reservation-text-button"
-                            onClick={() => removeAllergenGroup(index)}
+                            className="reservation-add-allergen-button"
+                            onClick={addAllergenGroup}
                           >
-                            Remove group
+                            + Allergen
                           </button>
                         </fieldset>
-                      ))}
-                      <button
-                        type="button"
-                        className="reservation-text-button"
-                        onClick={addAllergenGroup}
-                      >
-                        Add allergen group
-                      </button>
-                    </fieldset>
 
-                    <label className="client-field">
-                      <span>Other requirements</span>
-                      <textarea
-                        value={draft.preferences}
-                        onChange={(event) => {
-                          setDraft({
-                            ...draft,
-                            preferences: event.target.value,
-                          });
-                          setFormError("");
-                        }}
-                        rows={3}
-                        placeholder="Dietary preferences or other requests"
-                      />
-                    </label>
+                        <label className="client-field">
+                          <span>Other requirements</span>
+                          <textarea
+                            value={draft.preferences}
+                            onChange={(event) => {
+                              setDraft({
+                                ...draft,
+                                preferences: event.target.value,
+                              });
+                              setFormError("");
+                            }}
+                            rows={3}
+                            placeholder="Dietary preferences or other requests"
+                          />
+                        </label>
 
-                    {formError && (
-                      <p className="client-error" role="alert">
-                        {formError}
-                      </p>
-                    )}
+                        {formError && (
+                          <p className="client-error" role="alert">
+                            {formError}
+                          </p>
+                        )}
 
-                    <div className="reservation-form-actions">
-                      <button
-                        type="button"
-                        className="reservation-secondary-button"
-                        onClick={stopEditing}
-                        disabled={saving}
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        type="submit"
-                        className="client-button"
-                        disabled={saving}
-                      >
-                        {saving ? "Saving…" : "Save changes"}
-                      </button>
+                        <div className="reservation-form-actions">
+                          <button
+                            type="button"
+                            className="reservation-secondary-button"
+                            onClick={stopEditing}
+                            disabled={saving}
+                          >
+                            Cancel
+                          </button>
+                          {hasChanges && (
+                            <button
+                              type="submit"
+                              className="client-button"
+                              disabled={saving}
+                            >
+                              {saving ? "Saving…" : "Save changes"}
+                            </button>
+                          )}
+                        </div>
+                      </form>
                     </div>
-                  </form>
+                  </dialog>
                 ) : null}
               </article>
             );

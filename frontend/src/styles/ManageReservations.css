@@ -138,7 +138,10 @@
   font-size: 15px;
   font-weight: 600;
   cursor: pointer;
-  transition: color 0.2s, background-color 0.2s, border-color 0.2s;
+  transition:
+    color 0.2s,
+    background-color 0.2s,
+    border-color 0.2s;
 }
 
 .reservation-edit-button:hover,
@@ -176,12 +179,47 @@
   font-weight: 600;
 }
 
+.reservation-edit-dialog {
+  width: min(760px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100vh - 32px);
+  margin: auto;
+  padding: 0;
+  overflow-y: auto;
+  color: #23332c;
+  background: #fff;
+  border: 1px solid #d9e0d6;
+  border-radius: 10px;
+  box-shadow: 0 24px 60px rgba(35, 51, 44, 0.22);
+}
+
+.reservation-edit-dialog::backdrop {
+  background: rgba(17, 24, 39, 0.5);
+  backdrop-filter: blur(2px);
+}
+
+.reservation-edit-dialog-content {
+  padding: 24px;
+}
+
+.reservation-edit-dialog-content > h2 {
+  margin: 0;
+  color: #253c31;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 26px;
+  font-weight: 400;
+}
+
+.reservation-edit-dialog-date {
+  margin: 8px 0 20px;
+  color: #6b756d;
+  line-height: 1.5;
+}
+
 .reservation-editor {
   display: flex;
   flex-direction: column;
   gap: 20px;
-  padding-top: 20px;
-  border-top: 1px solid #e8e9df;
 }
 
 .reservation-date-time-fields {
@@ -195,10 +233,15 @@
   min-height: 48px;
   padding: 10px 12px;
   color: #253c31;
-  background: #fff;
+  background: #f7f6f1;
   border: 2px solid #d9e0d6;
   border-radius: 5px;
   font: inherit;
+}
+
+.reservation-editor .client-field input,
+.reservation-editor textarea {
+  background: #f7f6f1;
 }
 
 .reservation-editor .client-field select:focus {
@@ -211,6 +254,12 @@
   color: #6b756d;
   background: #f7f6f1;
   cursor: not-allowed;
+}
+
+.reservation-editor .client-field input:focus {
+  outline: none;
+  border-color: #718b69;
+  box-shadow: 0 0 0 3px rgba(113, 139, 105, 0.14);
 }
 
 .reservation-editor textarea {
@@ -240,6 +289,7 @@
 
 .reservation-allergen-groups {
   padding: 16px;
+  background: #f7f6f1;
   border: 1px solid #d9e0d6;
   border-radius: 6px;
 }
@@ -260,6 +310,7 @@
 
 .reservation-allergen-group {
   padding: 14px;
+  background: #efeee8;
   border: 1px solid #e8e9df;
   border-radius: 6px;
 }
@@ -293,6 +344,38 @@
   cursor: pointer;
 }
 
+.reservation-add-allergen-button {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-height: 40px;
+  padding: 8px 14px;
+  color: #315440;
+  background: #edf1e8;
+  border: 1px solid #a9bea7;
+  border-radius: 6px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    color 0.2s,
+    background-color 0.2s,
+    border-color 0.2s,
+    transform 0.2s;
+}
+
+.reservation-add-allergen-button:hover {
+  color: #fff;
+  background: #315440;
+  border-color: #315440;
+  transform: translateY(-1px);
+}
+
+.reservation-add-allergen-button:focus-visible {
+  outline: 3px solid #718b69;
+  outline-offset: 3px;
+}
+
 .reservation-form-actions {
   display: flex;
   justify-content: flex-end;
@@ -324,6 +407,7 @@
 }
 
 .reservation-text-button:focus-visible,
+.reservation-add-allergen-button:focus-visible,
 .reservation-form-actions button:focus-visible,
 .reservation-allergen-options input:focus-visible {
   outline: 3px solid #718b69;
@@ -336,6 +420,14 @@
   }
 
   .reservation-card {
+    padding: 20px 16px;
+  }
+
+  .reservation-edit-dialog {
+    max-height: calc(100vh - 24px);
+  }
+
+  .reservation-edit-dialog-content {
     padding: 20px 16px;
   }
 
