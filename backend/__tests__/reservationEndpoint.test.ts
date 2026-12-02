@@ -1230,4 +1230,242 @@ describe("US6 reservation updates and hiker lookup", () => {
     );
     expect(clientQuery).toHaveBeenCalledWith("ROLLBACK");
   });
+
+  it("GET /api/v1/reservations/hiker/:hikerId rejects requests for another hiker", async () => {
+    const otherHikerId = "dddddddd-0001-0001-0001-000000000001";
+    poolQuery.mockResolvedValueOnce({ rows: [hikerRow] } as never);
+
+    const response = await request(app).get(
+      `/api/v1/reservations/hiker/${otherHikerId}`,
+    );
+
+    expect(response.status).toBe(403);
+    expect(response.body.code).toBe("INSUFFICIENT_PERMISSIONS");
+    expect(poolQuery).toHaveBeenCalledTimes(1);
+  });
+
+  it("updates only preferences without reassigning tables", async () => {
+    const existingAssignedTables = [
+      { dining_table_id: tableId, table_number: 1, seats_assigned: 3 },
+    ];
+    poolQuery
+      .mockResolvedValueOnce({ rows: [hikerRow] } as never)
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            ...reservationRow,
+            ...slotTimes,
+            allergens: [],
+            tables: existingAssignedTables,
+          },
+        ],
+      } as never)
+      .mockResolvedValueOnce({ rows: [hikerRow] } as never);
+
+    clientQuery.mockImplementation(
+      async (sql: string, params: unknown[] = []) => {
+        if (sql.includes("SELECT mr.*")) {
+          return { rows: [{ ...reservationRow, ...slotTimes }] };
+        }
+        if (sql.includes("FROM meal_reservation_allergens")) {
+          return { rows: [] };
+        }
+        if (sql.includes("FROM reservation_table rt")) {
+          return { rows: existingAssignedTables };
+        }
+        if (sql.includes("UPDATE meal_reservation")) {
+          return {
+            rows: [
+              {
+                ...reservationRow,
+                party_size: params[0],
+                preferences: params[1],
+                meal_slot_id: params[3],
+              },
+            ],
+          };
+        }
+        return { rows: [] };
+      },
+    );
+
+    const response = await request(app)
+      .patch(`/api/v1/reservations/${reservation.id}`)
+      .send({ preferences: "Window seat please" });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      reservation: {
+        ...reservation,
+        preferences: "Window seat please",
+      },
+      tables: existingAssignedTables,
+    });
+    expect(clientQuery).not.toHaveBeenCalledWith(
+      expect.stringContaining("DELETE FROM reservation_table"),
+      expect.anything(),
+    );
+    expect(clientQuery).not.toHaveBeenCalledWith(
+      expect.stringContaining("INSERT INTO reservation_table"),
+      expect.anything(),
+    );
+    expect(clientQuery).toHaveBeenCalledWith("COMMIT");
+    expect(sendReservationUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects changing to a slot less than 2 hours in advance and rolls back", async () => {
+    const pastSlotRow = {
+      id: newSlotId,
+      date: new Date(Date.now() - 24 * 60 * 60 * 1000)
+        .toISOString()
+        .slice(0, 10),
+      starts_at: "12:00:00",
+      ends_at: "13:00:00",
+    };
+
+    poolQuery
+      .mockResolvedValueOnce({ rows: [hikerRow] } as never)
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            ...reservationRow,
+            ...slotTimes,
+            allergens: [],
+            tables: [],
+          },
+        ],
+      } as never);
+
+    clientQuery.mockImplementation(async (sql: string) => {
+      if (sql.includes("SELECT mr.*")) {
+        return { rows: [{ ...reservationRow, ...slotTimes }] };
+      }
+      if (sql.includes("FROM meal_slot WHERE id = $1")) {
+        return { rows: [pastSlotRow] };
+      }
+      return { rows: [] };
+    });
+
+    const response = await request(app)
+      .patch(`/api/v1/reservations/${reservation.id}`)
+      .send({ meal_slot_id: newSlotId });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error).toBe(
+      "Reservations must be made at least 2 hours in advance",
+    );
+    expect(clientQuery).toHaveBeenCalledWith("ROLLBACK");
+    expect(sendReservationUpdate).not.toHaveBeenCalled();
+  });
+
+  it("rolls back and leaves tables untouched when target slot has not enough seats", async () => {
+    poolQuery
+      .mockResolvedValueOnce({ rows: [hikerRow] } as never)
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            ...reservationRow,
+            ...slotTimes,
+            allergens: [],
+            tables: [],
+          },
+        ],
+      } as never);
+
+    clientQuery.mockImplementation(async (sql: string) => {
+      if (sql.includes("SELECT mr.*")) {
+        return { rows: [{ ...reservationRow, ...slotTimes }] };
+      }
+      if (sql.includes("FROM meal_slot WHERE id = $1")) {
+        return { rows: [newSlotRow] };
+      }
+      if (sql.includes("WHERE hiker_id = $1 AND meal_slot_id = $2")) {
+        return { rows: [] };
+      }
+      if (sql.includes("FROM meal_reservation_allergens")) {
+        return { rows: [] };
+      }
+      if (sql.includes("FROM slot_table st")) {
+        return {
+          rows: [
+            {
+              dining_table_id: newTableId,
+              table_number: 2,
+              capacity: 4,
+              booked: 3,
+              free: 1,
+            },
+          ],
+        };
+      }
+      return { rows: [] };
+    });
+
+    const response = await request(app)
+      .patch(`/api/v1/reservations/${reservation.id}`)
+      .send({ meal_slot_id: newSlotId, party_size: 4 });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error).toBe(
+      "Not enough seats available for the selected slot and party size",
+    );
+    expect(clientQuery).toHaveBeenCalledWith("ROLLBACK");
+    expect(clientQuery).not.toHaveBeenCalledWith(
+      expect.stringContaining("DELETE FROM reservation_table"),
+      expect.anything(),
+    );
+    expect(clientQuery).not.toHaveBeenCalledWith(
+      expect.stringContaining("UPDATE meal_reservation"),
+      expect.anything(),
+    );
+    expect(sendReservationUpdate).not.toHaveBeenCalled();
+  });
+
+  it("returns 404 and rolls back if reservation is no longer CONFIRMED inside transaction", async () => {
+    poolQuery
+      .mockResolvedValueOnce({ rows: [hikerRow] } as never)
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            ...reservationRow,
+            ...slotTimes,
+            allergens: [],
+            tables: [],
+          },
+        ],
+      } as never);
+
+    clientQuery.mockResolvedValue({ rows: [] });
+
+    const response = await request(app)
+      .patch(`/api/v1/reservations/${reservation.id}`)
+      .send({ party_size: 2 });
+
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({
+      code: "NOT_FOUND",
+      error: "Reservation not found or not modifiable",
+    });
+    expect(clientQuery).toHaveBeenCalledWith("ROLLBACK");
+  });
+
+  it("fault tolerance: PATCH succeeds even if sendReservationUpdate throws an error", async () => {
+    const consoleError = jest
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+    configureReservationUpdate();
+    poolQuery.mockResolvedValueOnce({ rows: [hikerRow] } as never);
+    (sendReservationUpdate as jest.Mock).mockRejectedValueOnce(
+      new Error("SMTP service unreachable"),
+    );
+
+    const response = await request(app)
+      .patch(`/api/v1/reservations/${reservation.id}`)
+      .send({ party_size: 4 });
+
+    expect(response.status).toBe(200);
+    expect(response.body.reservation.party_size).toBe(4);
+    expect(sendReservationUpdate).toHaveBeenCalledTimes(1);
+    consoleError.mockRestore();
+  });
 });
