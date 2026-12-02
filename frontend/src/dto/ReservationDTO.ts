@@ -54,6 +54,7 @@ export interface CreateReservationResponseDTO {
 }
 
 export interface UpdateReservationDTO {
+  meal_slot_id: string;
   party_size: number;
   allergens: ReservationAllergenGroupDTO[];
   preferences: string;

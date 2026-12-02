@@ -4,6 +4,7 @@ import {
   getReservationsByHiker,
   updateReservation,
 } from "../api/reservationAPI";
+import { getAvailableSlots } from "../api/slotAPI";
 import Navbar from "../components/Navbar";
 import {
   RESERVATION_ALLERGENS,
@@ -12,10 +13,12 @@ import {
   type ReservationDTO,
   type UpdateReservationDTO,
 } from "../dto/ReservationDTO";
+import type { AvailableSlotDTO } from "../dto/SlotDTO";
 import "../styles/ManageReservations.css";
 
 const MODIFICATION_NOTICE_HOURS = 48;
 const MODIFICATION_WINDOW_MS = MODIFICATION_NOTICE_HOURS * 60 * 60 * 1000;
+const SLOT_BOOKING_NOTICE_MS = 2 * 60 * 60 * 1000;
 
 function formatReservationDate(dateTime: string): string {
   return new Date(dateTime).toLocaleDateString("en-GB", {
@@ -29,6 +32,24 @@ function formatReservationDate(dateTime: string): string {
 
 function formatReservationTime(dateTime: string): string {
   return dateTime.slice(11, 16);
+}
+
+function formatSlotDate(date: string): string {
+  return new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+function slotStartTime(slot: AvailableSlotDTO): number {
+  return Date.parse(`${slot.date}T${slot.starts_at.slice(0, 5)}:00Z`);
+}
+
+function formatSlotTime(slot: AvailableSlotDTO): string {
+  return `${slot.starts_at.slice(0, 5)} – ${slot.ends_at.slice(0, 5)}`;
 }
 
 function isModifiable(reservation: ReservationDTO): boolean {
@@ -46,6 +67,10 @@ function allergenLabel(allergen: ReservationAllergen): string {
 }
 
 function validateUpdate(update: UpdateReservationDTO): string {
+  if (!update.meal_slot_id) {
+    return "Please choose a date and time for your reservation.";
+  }
+
   if (!Number.isInteger(update.party_size) || update.party_size < 1) {
     return "Party size must be a positive whole number.";
   }
@@ -82,10 +107,14 @@ function validateUpdate(update: UpdateReservationDTO): string {
 function ManageReservations() {
   const hikerId = sessionStorage.getItem("user_id");
   const [reservations, setReservations] = useState<ReservationDTO[]>([]);
+  const [availableSlots, setAvailableSlots] = useState<AvailableSlotDTO[]>([]);
   const [currentTime, setCurrentTime] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
+  const [slotsLoading, setSlotsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const [slotLoadError, setSlotLoadError] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [selectedDate, setSelectedDate] = useState("");
   const [draft, setDraft] = useState<UpdateReservationDTO | null>(null);
   const [formError, setFormError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
@@ -129,9 +158,40 @@ function ManageReservations() {
     };
   }, [hikerId]);
 
+  useEffect(() => {
+    let active = true;
+
+    async function loadAvailableSlots() {
+      try {
+        const result = await getAvailableSlots();
+        if (active) {
+          setAvailableSlots(result);
+          setSlotLoadError("");
+        }
+      } catch (error) {
+        if (active) {
+          setSlotLoadError(
+            error instanceof Error
+              ? error.message
+              : "Available dates and times could not be loaded.",
+          );
+        }
+      } finally {
+        if (active) setSlotsLoading(false);
+      }
+    }
+
+    void loadAvailableSlots();
+    return () => {
+      active = false;
+    };
+  }, []);
+
   function startEditing(reservation: ReservationDTO) {
     setEditingId(reservation.id);
+    setSelectedDate(reservation.starts_at.slice(0, 10));
     setDraft({
+      meal_slot_id: reservation.meal_slot_id,
       party_size: reservation.party_size,
       allergens: reservation.allergens.map((group) => ({
         people_count: group.people_count,
@@ -145,6 +205,7 @@ function ManageReservations() {
 
   function stopEditing() {
     setEditingId(null);
+    setSelectedDate("");
     setDraft(null);
     setFormError("");
   }
@@ -208,11 +269,56 @@ function ManageReservations() {
       return;
     }
 
+    const reservation = reservations.find((item) => item.id === reservationId);
+    const selectedSlot = availableSlots.find(
+      (slot) => slot.meal_slot_id === draft.meal_slot_id,
+    );
+    if (!reservation) {
+      setFormError("This reservation could not be found. Please reload the page.");
+      return;
+    }
+
+    const isChangingSlot = draft.meal_slot_id !== reservation.meal_slot_id;
+    if (isChangingSlot && !selectedSlot) {
+      setFormError(
+        "The selected meal time is no longer available. Please choose another one.",
+      );
+      return;
+    }
+
+    if (isChangingSlot && selectedSlot) {
+      const now = Date.now();
+      if (slotStartTime(selectedSlot) - now < SLOT_BOOKING_NOTICE_MS) {
+        setFormError(
+          "Reservations must be changed to a meal at least 2 hours in advance. Please choose another time.",
+        );
+        return;
+      }
+
+      if (selectedSlot.available_seats < draft.party_size) {
+        setFormError(
+          `Only ${selectedSlot.available_seats} seats are available for this meal. Please choose another time or reduce the party size.`,
+        );
+        return;
+      }
+    }
+
     setSaving(true);
     setFormError("");
     setSuccessMessage("");
     try {
       const result = await updateReservation(reservationId, draft);
+      try {
+        const refreshedSlots = await getAvailableSlots();
+        setAvailableSlots(refreshedSlots);
+        setSlotLoadError("");
+      } catch (error) {
+        setSlotLoadError(
+          error instanceof Error
+            ? error.message
+            : "Available dates and times could not be refreshed.",
+        );
+      }
       setReservations((current) =>
         current.map((reservation) =>
           reservation.id === reservationId
@@ -238,6 +344,12 @@ function ManageReservations() {
     (reservation) =>
       currentTime !== null && Date.parse(reservation.starts_at) > currentTime,
   );
+  const selectableSlots = availableSlots.filter(
+    (slot) =>
+      currentTime !== null &&
+      slotStartTime(slot) - currentTime >= SLOT_BOOKING_NOTICE_MS,
+  );
+  const selectableDates = [...new Set(selectableSlots.map((slot) => slot.date))];
 
   return (
     <div className="reservations-page">
@@ -268,6 +380,9 @@ function ManageReservations() {
           {visibleReservations.map((reservation) => {
             const editable = isModifiable(reservation);
             const isEditing = editingId === reservation.id;
+            const dateSlots = selectableSlots.filter(
+              (slot) => slot.date === selectedDate,
+            );
 
             return (
               <article className="reservation-card" key={reservation.id}>
@@ -328,6 +443,115 @@ function ManageReservations() {
                     className="reservation-editor"
                     onSubmit={(event) => saveChanges(event, reservation.id)}
                   >
+                    {slotLoadError ? (
+                      <p className="client-error" role="alert">
+                        {slotLoadError}
+                      </p>
+                    ) : (
+                      <>
+                        <div className="reservation-date-time-fields">
+                          <label className="client-field">
+                            <span>New date</span>
+                            <select
+                              value={selectedDate}
+                              onChange={(event) => {
+                                const nextDate = event.target.value;
+                                setSelectedDate(nextDate);
+                                const slotsForDate = selectableSlots.filter(
+                                  (slot) => slot.date === nextDate,
+                                );
+                                const firstAvailable = slotsForDate.find(
+                                  (slot) =>
+                                    slot.available_seats +
+                                      (slot.meal_slot_id ===
+                                      reservation.meal_slot_id
+                                        ? reservation.party_size
+                                        : 0) >= draft.party_size,
+                                );
+                                setDraft((current) =>
+                                  current
+                                    ? {
+                                        ...current,
+                                        meal_slot_id:
+                                          firstAvailable?.meal_slot_id ?? "",
+                                      }
+                                    : current,
+                                );
+                                setFormError("");
+                              }}
+                              disabled={slotsLoading || selectableDates.length === 0}
+                              required
+                            >
+                              <option value="">Choose a date</option>
+                              {selectableDates.map((date) => (
+                                <option key={date} value={date}>
+                                  {formatSlotDate(date)}
+                                </option>
+                              ))}
+                            </select>
+                            {slotsLoading && (
+                              <small className="reservations-field-hint">
+                                Loading available dates…
+                              </small>
+                            )}
+                          </label>
+
+                          <label className="client-field">
+                            <span>New time</span>
+                            <select
+                              value={draft.meal_slot_id}
+                              onChange={(event) => {
+                                setDraft({
+                                  ...draft,
+                                  meal_slot_id: event.target.value,
+                                });
+                                setFormError("");
+                              }}
+                              disabled={
+                                slotsLoading ||
+                                !selectedDate ||
+                                dateSlots.length === 0
+                              }
+                              required
+                            >
+                              <option value="">Choose a time</option>
+                              {dateSlots.map((slot) => {
+                                const seatsAvailable =
+                                  slot.available_seats +
+                                  (slot.meal_slot_id === reservation.meal_slot_id
+                                    ? reservation.party_size
+                                    : 0);
+                                const canFitParty =
+                                  seatsAvailable >= draft.party_size;
+
+                                return (
+                                  <option
+                                    key={slot.meal_slot_id}
+                                    value={slot.meal_slot_id}
+                                    disabled={!canFitParty}
+                                  >
+                                    {formatSlotTime(slot)}
+                                    {!canFitParty
+                                      ? ` (${seatsAvailable} seats available)`
+                                      : ""}
+                                  </option>
+                                );
+                              })}
+                            </select>
+                            {selectedDate && dateSlots.length === 0 && (
+                              <small className="reservations-field-hint">
+                                No bookable meal times on this date.
+                              </small>
+                            )}
+                          </label>
+                        </div>
+                        <p className="reservations-field-hint">
+                          Available times must be at least 2 hours ahead.
+                          Availability is checked again when you save.
+                        </p>
+                      </>
+                    )}
+
                     <label className="client-field">
                       <span>Party size</span>
                       <input

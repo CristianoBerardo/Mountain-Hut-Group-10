@@ -184,6 +184,35 @@
   border-top: 1px solid #e8e9df;
 }
 
+.reservation-date-time-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.reservation-editor .client-field select {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 12px;
+  color: #253c31;
+  background: #fff;
+  border: 2px solid #d9e0d6;
+  border-radius: 5px;
+  font: inherit;
+}
+
+.reservation-editor .client-field select:focus {
+  outline: none;
+  border-color: #718b69;
+  box-shadow: 0 0 0 3px rgba(113, 139, 105, 0.14);
+}
+
+.reservation-editor .client-field select:disabled {
+  color: #6b756d;
+  background: #f7f6f1;
+  cursor: not-allowed;
+}
+
 .reservation-editor textarea {
   width: 100%;
   padding: 12px 14px;
@@ -313,6 +342,10 @@
   .reservation-card-heading {
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  .reservation-date-time-fields {
+    grid-template-columns: 1fr;
   }
 
   .reservation-header-action {
