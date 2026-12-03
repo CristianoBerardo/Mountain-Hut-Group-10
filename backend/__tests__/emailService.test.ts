@@ -1,6 +1,9 @@
 import { getEmailConfiguration } from "../config/emailClient";
 import { ReservationEmailDetails } from "../models/dto/ReservationEmailDTO";
-import { sendReservationConfirmation } from "../services/emailService";
+import {
+    sendReservationConfirmation,
+    sendReservationUpdate,
+} from "../services/emailService";
 
 jest.mock("../config/emailClient", () => ({
     getEmailConfiguration: jest.fn(),
@@ -96,6 +99,93 @@ describe("EmailService - Reservation Confirmation (US3 Unit Tests)", () => {
 
         await expect(
             sendReservationConfirmation("mario@example.com", mockDetails)
+        ).rejects.toThrow("SMTP Connection Refused");
+    });
+});
+
+describe("EmailService - Reservation Update (US6 Unit Tests)", () => {
+    let mockSendMail: jest.Mock;
+
+    const mockDetails: ReservationEmailDetails = {
+        hikerName: "Mario",
+        hikerSurname: "Rossi",
+        reservationId: "12345678-abcd-ef01-2345-6789abcdef01",
+        date: "2026-11-28",
+        startsAt: "19:00",
+        endsAt: "20:30",
+        partySize: 5,
+        tables: [
+            { tableNumber: 3, seatsAssigned: 5 },
+        ],
+    };
+
+    beforeEach(() => {
+        jest.clearAllMocks();
+        mockSendMail = jest.fn().mockResolvedValue({ accepted: ["mario@example.com"], rejected: [] });
+        (getEmailConfiguration as jest.Mock).mockReturnValue({
+            client: { sendMail: mockSendMail },
+            sender: "reservations.mountainhut10@gmail.com",
+        });
+    });
+
+    test("1. sends update email with correct recipient, sender and subject", async () => {
+        await sendReservationUpdate("mario@example.com", mockDetails);
+
+        expect(mockSendMail).toHaveBeenCalledTimes(1);
+        const mailOptions = mockSendMail.mock.calls[0][0];
+
+        expect(mailOptions.to).toBe("mario@example.com");
+        expect(mailOptions.from).toEqual({
+            name: "Mountain Hut",
+            address: "reservations.mountainhut10@gmail.com",
+        });
+        expect(mailOptions.subject).toContain("Mountain Hut - Reservation Updated");
+        expect(mailOptions.subject).toContain("12345678");
+    });
+
+    test("2. generates plain text containing updated booking details and 48h notice", async () => {
+        await sendReservationUpdate("mario@example.com", mockDetails);
+
+        const text: string = mockSendMail.mock.calls[0][0].text;
+
+        expect(text).toContain("Dear Mario Rossi,");
+        expect(text).toContain("UPDATED");
+        expect(text).toContain("12345678-abcd-ef01-2345-6789abcdef01");
+        expect(text).toContain("2026-11-28");
+        expect(text).toContain("19:00 - 20:30");
+        expect(text).toContain("Guests: 5");
+        expect(text).toContain("- Table 3 (5 seats)");
+        expect(text).toContain("48 hours");
+    });
+
+    test("3. generates HTML template with updated header, table list, and 48h reminder", async () => {
+        await sendReservationUpdate("mario@example.com", mockDetails);
+
+        const html: string = mockSendMail.mock.calls[0][0].html;
+
+        expect(html).toContain("Mountain Hut - Reservation Updated");
+        expect(html).toContain("<strong>Mario</strong>");
+        expect(html).toContain("Table 3</strong>: 5 seat(s)");
+        expect(html).toContain("12345678-abcd-ef01-2345-6789abcdef01");
+        expect(html).toContain("48 hours");
+    });
+
+    test("4. formats greeting correctly when surname is empty", async () => {
+        await sendReservationUpdate("mario@example.com", {
+            ...mockDetails,
+            hikerSurname: "",
+        });
+
+        const text: string = mockSendMail.mock.calls[0][0].text;
+        expect(text).toContain("Dear Mario,");
+        expect(text).not.toContain("null");
+    });
+
+    test("5. throws error if Nodemailer sendMail fails", async () => {
+        mockSendMail.mockRejectedValue(new Error("SMTP Connection Refused"));
+
+        await expect(
+            sendReservationUpdate("mario@example.com", mockDetails)
         ).rejects.toThrow("SMTP Connection Refused");
     });
 });
