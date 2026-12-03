@@ -106,8 +106,14 @@ function Register() {
 
       console.log("Backend response:", response);
 
+      const currentUser = auth.currentUser;
+      if (!currentUser) {
+        throw new Error("No authenticated user found.");
+      }
+      const tokenWithRole = await currentUser.getIdToken(true);
+
       // Save session information
-      sessionStorage.setItem("jwt_token", response.token);
+      sessionStorage.setItem("jwt_token", tokenWithRole);
       sessionStorage.setItem("name", response.user.name);
       sessionStorage.setItem("role", response.user.role);
       sessionStorage.setItem("user_id", response.user.id);

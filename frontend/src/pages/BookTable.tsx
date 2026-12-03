@@ -5,7 +5,12 @@ import { getAvailableSlots } from "../api/slotAPI";
 import "../App.css";
 import BookingCalendar from "../components/BookingCalendar";
 import Navbar from "../components/Navbar";
-import type { AssignedTableDTO } from "../dto/ReservationDTO";
+import type {
+  AllergenGroupDTO,
+  AllergenType,
+  AssignedTableDTO,
+} from "../dto/ReservationDTO";
+import { ALLERGEN_LABELS, AllergenType as AllergenValues } from "../dto/ReservationDTO";
 import type { AvailableSlotDTO } from "../dto/SlotDTO";
 import "../styles/BookTable.css";
 import {
@@ -15,10 +20,69 @@ import {
   isBookable,
 } from "../utils/slotFormat";
 
+const ALL_ALLERGENS = Object.values(AllergenValues);
+
+interface PartyRequirement {
+  id: number;
+  peopleCount: string;
+  hasAllergies: boolean;
+  allergens: AllergenType[];
+  description: string;
+}
+
 interface Booking {
   slot: AvailableSlotDTO;
   partySize: number;
   tables: AssignedTableDTO[];
+  requirements: PartyRequirement[];
+}
+
+let nextRequirementId = 1;
+
+function formatAllergens(allergens: AllergenType[]): string {
+  return allergens.map((a) => ALLERGEN_LABELS[a]).join(", ");
+}
+
+function formatRequirements(requirements: PartyRequirement[]): string {
+  return requirements
+    .filter((r) => r.description.trim() || (r.hasAllergies && r.allergens.length > 0))
+    .map((requirement) => {
+      const count = Number(requirement.peopleCount);
+      const parts: string[] = [];
+      if (requirement.hasAllergies && requirement.allergens.length > 0) {
+        parts.push(`Allergies: ${formatAllergens(requirement.allergens)}`);
+      }
+      if (requirement.description.trim()) {
+        parts.push(requirement.description.trim());
+      }
+      return `${count} ${count === 1 ? "person" : "people"} — ${parts.join(" | ")}`;
+    })
+    .join("\n");
+}
+
+function buildAllergenPayload(
+  requirements: PartyRequirement[],
+): AllergenGroupDTO[] | undefined {
+  const groups = requirements
+    .filter((r) => r.hasAllergies && r.allergens.length > 0)
+    .map((r) => ({
+      people_count: Number(r.peopleCount),
+      allergens: r.allergens,
+    }));
+  return groups.length > 0 ? groups : undefined;
+}
+
+function buildPreferencesPayload(
+  requirements: PartyRequirement[],
+): string | undefined {
+  const notes = requirements
+    .filter((r) => r.description.trim())
+    .map((r) => {
+      const count = Number(r.peopleCount);
+      return `${count} ${count === 1 ? "person" : "people"}: ${r.description.trim()}`;
+    })
+    .join("\n");
+  return notes || undefined;
 }
 
 // Total seats assigned across all tables, e.g. "3 seats"
@@ -47,12 +111,14 @@ function BookTable() {
   const [day, setDay] = useState("");
   const [slotId, setSlotId] = useState("");
   const [partySize, setPartySize] = useState("");
+  const [requirements, setRequirements] = useState<PartyRequirement[]>([]);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [booking, setBooking] = useState<Booking | null>(null);
   const [confirmation, setConfirmation] = useState<{
     slot: AvailableSlotDTO;
     partySize: number;
+    requirements: PartyRequirement[];
   } | null>(null);
   const confirmationDialogRef = useRef<HTMLDialogElement>(null);
 
@@ -172,6 +238,55 @@ function BookTable() {
     setDay("");
     setSlotId("");
     setPartySize("");
+    setRequirements([]);
+    setError("");
+  }
+
+  function addRequirement() {
+    setRequirements((current) => [
+      ...current,
+      {
+        id: nextRequirementId++,
+        peopleCount: "1",
+        hasAllergies: false,
+        allergens: [],
+        description: "",
+      },
+    ]);
+  }
+
+  function toggleRequirementAllergen(id: number, allergen: AllergenType) {
+    setRequirements((current) =>
+      current.map((requirement) => {
+        if (requirement.id !== id) return requirement;
+        const exists = requirement.allergens.includes(allergen);
+        return {
+          ...requirement,
+          allergens: exists
+            ? requirement.allergens.filter((a) => a !== allergen)
+            : [...requirement.allergens, allergen],
+        };
+      }),
+    );
+    setError("");
+  }
+
+  function updateRequirement(
+    id: number,
+    patch: Partial<Omit<PartyRequirement, "id">>,
+  ) {
+    setRequirements((current) =>
+      current.map((requirement) =>
+        requirement.id === id ? { ...requirement, ...patch } : requirement,
+      ),
+    );
+    setError("");
+  }
+
+  function removeRequirement(id: number) {
+    setRequirements((current) =>
+      current.filter((requirement) => requirement.id !== id),
+    );
     setError("");
   }
 
@@ -205,6 +320,39 @@ function BookTable() {
       return;
     }
 
+    for (const requirement of requirements) {
+      const requirementCount = Number(requirement.peopleCount);
+      if (!Number.isInteger(requirementCount) || requirementCount <= 0) {
+        setError("Please enter a valid number of people for every requirement.");
+        return;
+      }
+      if (requirement.hasAllergies && requirement.allergens.length === 0) {
+        setError("Please select at least one allergen when allergy care is checked.");
+        return;
+      }
+      if (!requirement.hasAllergies && !requirement.description.trim()) {
+        setError("Please describe every dietary requirement.");
+        return;
+      }
+    }
+
+    const allergenCombos = requirements
+      .filter((r) => r.hasAllergies && r.allergens.length > 0)
+      .map((r) => [...r.allergens].sort((a, b) => a.localeCompare(b)).join(","));
+    if (allergenCombos.some((c, i) => allergenCombos.indexOf(c) !== i)) {
+      setError("Two requirements have the exact same allergens. Please combine them into one.");
+      return;
+    }
+
+    const requirementsPeople = requirements.reduce(
+      (sum, requirement) => sum + Number(requirement.peopleCount),
+      0,
+    );
+    if (requirementsPeople > size) {
+      setError("The people covered by dietary requirements cannot exceed your party size.");
+      return;
+    }
+
     // Set at login: the reservation belongs to the logged-in user
     const hikerId = sessionStorage.getItem("user_id");
     if (!hikerId) {
@@ -214,7 +362,7 @@ function BookTable() {
       return;
     }
 
-    setConfirmation({ slot, partySize: size });
+    setConfirmation({ slot, partySize: size, requirements });
   }
 
   async function confirmBooking() {
@@ -237,6 +385,8 @@ function BookTable() {
         hiker_id: hikerId,
         meal_slot_id: confirmation.slot.meal_slot_id,
         party_size: confirmation.partySize,
+        preferences: buildPreferencesPayload(confirmation.requirements),
+        allergens: buildAllergenPayload(confirmation.requirements),
       });
 
       sessionStorage.removeItem("tableAvailabilitySearch");
@@ -279,6 +429,16 @@ function BookTable() {
                 <dt>Seats</dt>
                 <dd>{describeSeats(booking.tables)}</dd>
               </div>
+              {booking.requirements.length > 0 && (
+                <div className="client-summary-full">
+                  <dt>Requirements</dt>
+                  <dd>
+                    <pre className="client-requirements">
+                      {formatRequirements(booking.requirements)}
+                    </pre>
+                  </dd>
+                </div>
+              )}
             </dl>
 
             <button
@@ -383,6 +543,106 @@ function BookTable() {
                   )}
                 </label>
 
+                <section className="party-requirements" aria-labelledby="party-requirements-title">
+                  <div className="party-requirements-heading">
+                    <div>
+                      <h2 id="party-requirements-title">Party requirements</h2>
+                      <p>Optional dietary needs or allergies for subsets of your party.</p>
+                    </div>
+                    <button
+                      type="button"
+                      className="requirement-add"
+                      onClick={addRequirement}
+                    >
+                      + Add requirement
+                    </button>
+                  </div>
+
+                  {requirements.map((requirement, index) => (
+                    <div className="party-requirement" key={requirement.id}>
+                      <div className="party-requirement-header">
+                        <strong>Requirement {index + 1}</strong>
+                        <button
+                          type="button"
+                          className="requirement-remove"
+                          onClick={() => removeRequirement(requirement.id)}
+                          aria-label={`Remove requirement ${index + 1}`}
+                        >
+                          Remove
+                        </button>
+                      </div>
+
+                      <label className="requirement-count">
+                        <span>People</span>
+                        <input
+                          type="number"
+                          min={1}
+                          max={validSize ? size : undefined}
+                          value={requirement.peopleCount}
+                          onChange={(event) =>
+                            updateRequirement(requirement.id, {
+                              peopleCount: event.target.value,
+                            })
+                          }
+                        />
+                      </label>
+
+                      <label className="requirement-allergy">
+                        <input
+                          type="checkbox"
+                          checked={requirement.hasAllergies}
+                          onChange={(event) =>
+                            updateRequirement(requirement.id, {
+                              hasAllergies: event.target.checked,
+                              allergens: event.target.checked ? requirement.allergens : [],
+                            })
+                          }
+                        />
+                        <span>Important allergy — special care needed</span>
+                      </label>
+
+                      {requirement.hasAllergies && (
+                        <fieldset className="requirement-allergens-fieldset">
+                          <legend>Select allergens</legend>
+                          <div className="requirement-allergens-grid">
+                            {ALL_ALLERGENS.map((allergen) => (
+                              <label key={allergen} className="requirement-allergen-option">
+                                <input
+                                  type="checkbox"
+                                  checked={requirement.allergens.includes(allergen)}
+                                  onChange={() =>
+                                    toggleRequirementAllergen(requirement.id, allergen)
+                                  }
+                                />
+                                <span>{ALLERGEN_LABELS[allergen]}</span>
+                              </label>
+                            ))}
+                          </div>
+                        </fieldset>
+                      )}
+
+                      <label className="requirement-details">
+                        <span>{requirement.hasAllergies ? "Additional notes (optional)" : "Details"}</span>
+                        <textarea
+                          rows={3}
+                          maxLength={500}
+                          placeholder={
+                            requirement.hasAllergies
+                              ? "e.g. severe reaction, cross-contamination note"
+                              : "e.g. vegetarian, vegan, no pork"
+                          }
+                          value={requirement.description}
+                          onChange={(event) =>
+                            updateRequirement(requirement.id, {
+                              description: event.target.value,
+                            })
+                          }
+                        />
+                      </label>
+                    </div>
+                  ))}
+                </section>
+
                 {error && (
                   <p className="client-error" role="alert">
                     {error}
@@ -434,6 +694,27 @@ function BookTable() {
             <p>
               {formatTimeRange(confirmation.slot)}
             </p>
+            {confirmation.requirements.length > 0 && (
+              <div className="confirmation-requirements">
+                <strong>Party requirements</strong>
+                <ul>
+                  {confirmation.requirements.map((requirement) => {
+                    const details: string[] = [];
+                    if (requirement.hasAllergies && requirement.allergens.length > 0) {
+                      details.push(`Allergies: ${formatAllergens(requirement.allergens)}`);
+                    }
+                    if (requirement.description.trim()) {
+                      details.push(requirement.description.trim());
+                    }
+                    return (
+                      <li key={requirement.id}>
+                        {people(Number(requirement.peopleCount))}: {details.join(" — ")}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            )}
             <div className="client-confirm-actions">
               <button
                 type="button"
