@@ -7,9 +7,9 @@ import {
 import { getAvailableSlots } from "../api/slotAPI";
 import Navbar from "../components/Navbar";
 import {
-  RESERVATION_ALLERGENS,
-  type ReservationAllergen,
-  type ReservationAllergenGroupDTO,
+  ALLERGEN_LABELS,
+  AllergenType,
+  type AllergenGroupDTO,
   type ReservationDTO,
   type UpdateReservationDTO,
 } from "../dto/ReservationDTO";
@@ -19,6 +19,13 @@ import "../styles/ManageReservations.css";
 const MODIFICATION_NOTICE_HOURS = 48;
 const MODIFICATION_WINDOW_MS = MODIFICATION_NOTICE_HOURS * 60 * 60 * 1000;
 const SLOT_BOOKING_NOTICE_MS = 2 * 60 * 60 * 1000;
+
+type ReservationEditDraft = UpdateReservationDTO & {
+  meal_slot_id: string;
+  party_size: number;
+  allergens: AllergenGroupDTO[];
+  preferences: string;
+};
 
 function formatReservationDate(dateTime: string): string {
   return new Date(dateTime).toLocaleDateString("en-GB", {
@@ -59,18 +66,11 @@ function isModifiable(reservation: ReservationDTO): boolean {
   );
 }
 
-function allergenLabel(allergen: ReservationAllergen): string {
-  return allergen
-    .split("_")
-    .map((word) => word.charAt(0) + word.slice(1).toLowerCase())
-    .join(" ");
-}
-
 function hasReservationChanges(
   reservation: ReservationDTO,
-  draft: UpdateReservationDTO,
+  draft: ReservationEditDraft,
 ): boolean {
-  const existingAllergens = reservation.allergens
+  const existingAllergens = (reservation.allergens ?? [])
     .map(
       (group) =>
         `${group.people_count}:${[...group.allergens].sort().join(",")}`,
@@ -91,7 +91,7 @@ function hasReservationChanges(
   );
 }
 
-function validateUpdate(update: UpdateReservationDTO): string {
+function validateUpdate(update: ReservationEditDraft): string {
   if (!update.meal_slot_id) {
     return "Please choose a date and time for your reservation.";
   }
@@ -140,7 +140,7 @@ function ManageReservations() {
   const [slotLoadError, setSlotLoadError] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [selectedDate, setSelectedDate] = useState("");
-  const [draft, setDraft] = useState<UpdateReservationDTO | null>(null);
+  const [draft, setDraft] = useState<ReservationEditDraft | null>(null);
   const [formError, setFormError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [saving, setSaving] = useState(false);
@@ -227,7 +227,7 @@ function ManageReservations() {
     setDraft({
       meal_slot_id: reservation.meal_slot_id,
       party_size: reservation.party_size,
-      allergens: reservation.allergens.map((group) => ({
+      allergens: (reservation.allergens ?? []).map((group) => ({
         people_count: group.people_count,
         allergens: [...group.allergens],
       })),
@@ -246,7 +246,7 @@ function ManageReservations() {
 
   function updateAllergenGroup(
     index: number,
-    update: (group: ReservationAllergenGroupDTO) => ReservationAllergenGroupDTO,
+    update: (group: AllergenGroupDTO) => AllergenGroupDTO,
   ) {
     setDraft((current) =>
       current
@@ -462,12 +462,12 @@ function ManageReservations() {
                   <div>
                     <dt>Allergen groups</dt>
                     <dd>
-                      {reservation.allergens.length
-                        ? reservation.allergens
+                      {(reservation.allergens ?? []).length
+                        ? (reservation.allergens ?? [])
                             .map(
                               (group) =>
                                 `${group.people_count}: ${group.allergens
-                                  .map(allergenLabel)
+                                  .map((allergen) => ALLERGEN_LABELS[allergen])
                                   .join(", ")}`,
                             )
                             .join("; ")
@@ -671,7 +671,7 @@ function ManageReservations() {
                                 />
                               </label>
                               <div className="reservation-allergen-options">
-                                {RESERVATION_ALLERGENS.map((allergen) => (
+                                {Object.values(AllergenType).map((allergen) => (
                                   <label key={allergen}>
                                     <input
                                       type="checkbox"
@@ -692,7 +692,7 @@ function ManageReservations() {
                                         )
                                       }
                                     />
-                                    {allergenLabel(allergen)}
+                                    {ALLERGEN_LABELS[allergen]}
                                   </label>
                                 ))}
                               </div>
