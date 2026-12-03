@@ -91,6 +91,7 @@ export class AuthController {
       };
 
       const user = await this.userRepository.createHiker({ user: newUser });
+      await adminAuth.setCustomUserClaims(firebaseUid, { role: user.role });
 
       // Keep the existing response status and field names used by the frontend.
       res.status(200).json({
