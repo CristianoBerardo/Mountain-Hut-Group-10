@@ -8,6 +8,15 @@ export interface CreateReservationDTO {
   preferences?: string; // reservation preferences
 }
 
+// PATCH /api/v1/reservations/:id  (US6)
+// All fields are optional: only provided fields are updated.
+export interface UpdateReservationDTO {
+  meal_slot_id?: string;
+  party_size?: number;
+  allergens?: ReservationAllergensDTO[];
+  preferences?: string;
+}
+
 // POST /api/v1/slots  (US2)
 export interface CreateSlotDTO {
   date: string; // 'YYYY-MM-DD'

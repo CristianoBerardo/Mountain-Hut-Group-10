@@ -552,6 +552,52 @@
         "description": "Creates a confirmed reservation and assigns tables. Reservations must be made at least two hours before the meal starts. Allergens and preferences are optional and are saved together with the reservation."
       }
     },
+    "/api/v1/reservations/hiker/{hikerId}": {
+      "get": {
+        "tags": ["Reservations"],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "x-roles": ["HIKER", "EMPLOYEE", "WARDEN"],
+        "summary": "Get all reservations by hiker ID",
+        "description": "Returns all reservations belonging to a specific hiker ordered by meal start time. Returns an empty array when the hiker has no reservations. Hikers can only retrieve their own reservations.",
+        "operationId": "getReservationsByHikerId",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/hikerId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Reservations for the specified hiker, ordered by meal start time.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Reservation"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authorization header missing or invalid"
+          },
+          "403": {
+            "description": "Forbidden: user does not have the required role or cannot access another hiker's reservations."
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        }
+      }
+    },
     "/api/v1/reservations/{reservationId}": {
       "get": {
         "tags": ["Reservations"],
@@ -618,7 +664,7 @@
             }
           },
           "400": {
-            "description": "Invalid request, invalid dietary information, group total exceeding party_size, insufficient seats, or less than two hours before the meal."
+            "description": "Invalid request (no fields provided, invalid dietary information, group total exceeding party_size, duplicate confirmed booking on target slot, target slot less than 2 hours in advance, insufficient seats, or less than 48 hours before the booked meal)."
           },
           "401": {
             "description": "Authorization header missing or invalid"
@@ -627,7 +673,7 @@
             "description": "Forbidden: user does not have the required role."
           },
           "404": {
-            "description": "Reservation not found or not modifiable."
+            "description": "Reservation or target meal slot not found, or reservation not modifiable."
           },
           "409": {
             "description": "The update conflicts with an existing or related record."
@@ -649,6 +695,13 @@
                 "$ref": "#/components/schemas/UpdateReservationRequest"
               },
               "examples": {
+                "changeSlotAndPartySize": {
+                  "summary": "Change meal slot (date/time) and party size",
+                  "value": {
+                    "meal_slot_id": "aaaaaaaa-0002-0002-0002-000000000002",
+                    "party_size": 4
+                  }
+                },
                 "preserveDietaryRequirements": {
                   "summary": "Change party size and preserve dietary requirements",
                   "value": {
@@ -656,9 +709,8 @@
                   }
                 },
                 "replaceDietaryRequirements": {
-                  "summary": "Replace allergen groups and preferences",
+                  "summary": "Replace allergen groups and preferences without changing party size or slot",
                   "value": {
-                    "party_size": 3,
                     "allergens": [
                       {
                         "people_count": 2,
@@ -675,7 +727,6 @@
                 "clearDietaryRequirements": {
                   "summary": "Remove all groups and clear preferences",
                   "value": {
-                    "party_size": 3,
                     "allergens": [],
                     "preferences": ""
                   }
@@ -684,7 +735,7 @@
             }
           }
         },
-        "description": "Updates a confirmed reservation at least two hours before the meal. party_size is required. Omitted allergens or preferences preserve their existing values. An empty allergens array removes all groups; an empty preferences string clears the text."
+        "description": "Updates a confirmed reservation at least 48 hours before the booked meal. All fields (meal_slot_id, party_size, allergens, preferences) are optional, and at least one must be provided. Changing meal_slot_id moves the reservation to another slot (requiring at least 2 hours advance notice and no duplicate confirmed reservation on that slot). Changing meal_slot_id or party_size releases current seats and re-assigns tables with MH-01 rules; if seats are insufficient, the change is refused and the booking remains unchanged. Omitted allergens or preferences preserve their existing values. An empty allergens array removes all groups; an empty preferences string clears the text. An update notification email is sent upon success."
       },
       "delete": {
         "tags": ["Reservations"],
@@ -1482,13 +1533,19 @@
       },
       "UpdateReservationRequest": {
         "type": "object",
-        "required": ["party_size"],
+        "minProperties": 1,
         "properties": {
+          "meal_slot_id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "aaaaaaaa-0002-0002-0002-000000000002",
+            "description": "Optional target meal slot ID to change date and/or time. Must exist, be at least 2 hours in advance, and not already have a confirmed reservation for the same hiker."
+          },
           "party_size": {
             "type": "integer",
             "minimum": 1,
             "example": 3,
-            "description": "Required even when only dietary information changes. If allergens is omitted, the existing group total must still fit this party size."
+            "description": "Optional new party size. When changed (or when meal_slot_id changes), seats are released and re-assigned according to MH-01 rules. If omitted, the existing party size is kept."
           },
           "allergens": {
             "type": "array",
@@ -1563,6 +1620,16 @@
           "type": "string",
           "format": "uuid"
         }
+      },
+      "hikerId": {
+        "name": "hikerId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "description": "ID of the hiker whose reservations to retrieve."
       },
       "slotId": {
         "name": "slotId",
