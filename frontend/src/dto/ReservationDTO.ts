@@ -5,6 +5,8 @@ export interface CreateReservationDTO {
   party_size: number;
   preferences?: string;
   allergens?: AllergenGroupDTO[];
+  preferences?: string;
+  allergens?: AllergenGroupDTO[];
 }
 
 export interface ReservationDTO {
@@ -16,6 +18,8 @@ export interface ReservationDTO {
   party_size: number;
   status: string;
   created_at: string;
+  preferences?: string;
+  allergens?: AllergenGroupDTO[];
   preferences?: string;
   allergens?: AllergenGroupDTO[];
 }
