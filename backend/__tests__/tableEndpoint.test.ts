@@ -79,11 +79,19 @@ describe("Table Endpoints (/api/v1/tables)", () => {
     });
 
     it("returns 500 when database query fails", async () => {
-      poolQuery.mockRejectedValueOnce(new Error("DB error") as never);
+      const consoleSpy = jest
+        .spyOn(console, "error")
+        .mockImplementation(() => {});
+      try {
+        poolQuery.mockRejectedValueOnce(new Error("DB error") as never);
 
-      const res = await request(app).get("/api/v1/tables");
-      expect(res.status).toBe(500);
-      expect(res.body.code).toBe("INTERNAL_SERVER_ERROR");
+        const res = await request(app).get("/api/v1/tables");
+        expect(res.status).toBe(500);
+        expect(res.body.code).toBe("INTERNAL_SERVER_ERROR");
+        expect(consoleSpy).toHaveBeenCalled();
+      } finally {
+        consoleSpy.mockRestore();
+      }
     });
   });
 
@@ -105,10 +113,18 @@ describe("Table Endpoints (/api/v1/tables)", () => {
     });
 
     it("returns 500 on db failure", async () => {
-      poolQuery.mockRejectedValueOnce(new Error("DB error") as never);
+      const consoleSpy = jest
+        .spyOn(console, "error")
+        .mockImplementation(() => {});
+      try {
+        poolQuery.mockRejectedValueOnce(new Error("DB error") as never);
 
-      const res = await request(app).get(`/api/v1/tables/${sampleTable.id}`);
-      expect(res.status).toBe(500);
+        const res = await request(app).get(`/api/v1/tables/${sampleTable.id}`);
+        expect(res.status).toBe(500);
+        expect(consoleSpy).toHaveBeenCalled();
+      } finally {
+        consoleSpy.mockRestore();
+      }
     });
   });
 

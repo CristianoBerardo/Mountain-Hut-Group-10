@@ -123,14 +123,24 @@ describe("Auth Endpoints (/api/v1/auth)", () => {
     });
 
     it("returns 500 when database error occurs", async () => {
-      poolQuery.mockRejectedValueOnce(new Error("Unexpected DB failure") as never);
+      const consoleSpy = jest
+        .spyOn(console, "error")
+        .mockImplementation(() => {});
+      try {
+        poolQuery.mockRejectedValueOnce(
+          new Error("Unexpected DB failure") as never,
+        );
 
-      const res = await request(app)
-        .post("/api/v1/auth/login")
-        .set("Authorization", "Bearer valid-token");
+        const res = await request(app)
+          .post("/api/v1/auth/login")
+          .set("Authorization", "Bearer valid-token");
 
-      expect(res.status).toBe(500);
-      expect(res.body.code).toBe("INTERNAL_SERVER_ERROR");
+        expect(res.status).toBe(500);
+        expect(res.body.code).toBe("INTERNAL_SERVER_ERROR");
+        expect(consoleSpy).toHaveBeenCalled();
+      } finally {
+        consoleSpy.mockRestore();
+      }
     });
   });
 
