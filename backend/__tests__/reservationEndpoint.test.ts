@@ -360,19 +360,27 @@ describe("POST /api/v1/reservations", () => {
   });
 
   test("7. fault tolerance: reservation succeeds even if email service throws an error", async () => {
-    configureAvailableSlotAndTables();
+    const consoleSpy = jest
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    try {
+      configureAvailableSlotAndTables();
 
-    (sendReservationConfirmation as jest.Mock).mockRejectedValueOnce(
-      new Error("SMTP service unreachable"),
-    );
+      (sendReservationConfirmation as jest.Mock).mockRejectedValueOnce(
+        new Error("SMTP service unreachable"),
+      );
 
-    const response = await request(app)
-      .post("/api/v1/reservations")
-      .send(validRequest);
+      const response = await request(app)
+        .post("/api/v1/reservations")
+        .send(validRequest);
 
-    expect(response.status).toBe(201);
-    expect(response.body.reservation).toBeDefined();
-    expect(sendReservationConfirmation).toHaveBeenCalledTimes(1);
+      expect(response.status).toBe(201);
+      expect(response.body.reservation).toBeDefined();
+      expect(sendReservationConfirmation).toHaveBeenCalledTimes(1);
+      expect(consoleSpy).toHaveBeenCalled();
+    } finally {
+      consoleSpy.mockRestore();
+    }
   });
 });
 
