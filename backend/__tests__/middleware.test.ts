@@ -85,14 +85,22 @@ describe("Middleware Unit Tests", () => {
     });
 
     it("wraps unexpected errors into InternalServerError", async () => {
-      req.headers = { authorization: "Bearer crash-token" };
-      (adminAuth.verifyIdToken as jest.Mock).mockRejectedValueOnce(
-        new Error("Unexpected crash"),
-      );
+      const consoleSpy = jest
+        .spyOn(console, "error")
+        .mockImplementation(() => {});
+      try {
+        req.headers = { authorization: "Bearer crash-token" };
+        (adminAuth.verifyIdToken as jest.Mock).mockRejectedValueOnce(
+          new Error("Unexpected crash"),
+        );
 
-      await authenticateToken(req as Request, res as Response, next);
+        await authenticateToken(req as Request, res as Response, next);
 
-      expect(next).toHaveBeenCalledWith(expect.any(InternalServerError));
+        expect(consoleSpy).toHaveBeenCalled();
+        expect(next).toHaveBeenCalledWith(expect.any(InternalServerError));
+      } finally {
+        consoleSpy.mockRestore();
+      }
     });
   });
 
