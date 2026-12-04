@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { localDateKey } from "../utils/slotFormat";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -6,11 +7,6 @@ interface BookingCalendarProps {
     availableDays: string[];    // 'YYYY-MM-DD', the only days that can be chosen
     selected: string;
     onSelect: (day: string) => void;
-}
-
-// Local date as 'YYYY-MM-DD'
-function toDay(date: Date): string {
-    return date.toLocaleDateString("en-CA");
 }
 
 // First day of the month of a 'YYYY-MM-DD' day
@@ -21,7 +17,7 @@ function monthOf(day: string): Date {
 }
 
 function BookingCalendar({ availableDays, selected, onSelect }: BookingCalendarProps) {
-    const today = toDay(new Date());
+    const today = localDateKey(new Date());
 
     // Until the user navigates, show the month of the selected or first available day
     const [shownMonth, setShownMonth] = useState<Date | null>(null);
@@ -77,7 +73,7 @@ function BookingCalendar({ availableDays, selected, onSelect }: BookingCalendarP
 
                 {Array.from({ length: daysInMonth }, (_, i) => {
                     const date = new Date(year, monthIndex, i + 1);
-                    const day = toDay(date);
+                    const day = localDateKey(date);
                     const isAvailable = available.has(day);
 
                     const classes = ["calendar-day"];
