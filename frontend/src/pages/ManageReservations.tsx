@@ -20,6 +20,10 @@ const MODIFICATION_NOTICE_HOURS = 48;
 const MODIFICATION_WINDOW_MS = MODIFICATION_NOTICE_HOURS * 60 * 60 * 1000;
 const SLOT_BOOKING_NOTICE_MS = 2 * 60 * 60 * 1000;
 
+function compareAlphabetically(left: string, right: string): number {
+  return left.localeCompare(right, "en");
+}
+
 type ReservationEditDraft = UpdateReservationDTO & {
   meal_slot_id: string;
   party_size: number;
@@ -73,15 +77,19 @@ function hasReservationChanges(
   const existingAllergens = (reservation.allergens ?? [])
     .map(
       (group) =>
-        `${group.people_count}:${[...group.allergens].sort().join(",")}`,
+        `${group.people_count}:${[...group.allergens]
+          .sort(compareAlphabetically)
+          .join(",")}`,
     )
-    .sort();
+    .sort(compareAlphabetically);
   const updatedAllergens = draft.allergens
     .map(
       (group) =>
-        `${group.people_count}:${[...group.allergens].sort().join(",")}`,
+        `${group.people_count}:${[...group.allergens]
+          .sort(compareAlphabetically)
+          .join(",")}`,
     )
-    .sort();
+    .sort(compareAlphabetically);
 
   return (
     draft.meal_slot_id !== reservation.meal_slot_id ||
@@ -120,7 +128,7 @@ function validateUpdate(update: ReservationEditDraft): string {
   }
 
   const combinations = update.allergens.map((group) =>
-    [...group.allergens].sort().join("|"),
+    [...group.allergens].sort(compareAlphabetically).join("|"),
   );
   if (new Set(combinations).size !== combinations.length) {
     return "Each allergen group must have a different allergen combination.";
