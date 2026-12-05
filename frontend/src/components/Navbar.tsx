@@ -1,5 +1,5 @@
 import { MdLogin, MdLogout } from "react-icons/md";
-import { canManageSlots } from "../utils/roles";
+import { canBookTable, canManageSlots } from "../utils/roles";
 import { useLocation, Link } from "react-router-dom";
 
 function Navbar() {
@@ -14,6 +14,7 @@ function Navbar() {
     location.pathname === "/login" || location.pathname === "/register";
   const isManageSlotsPage = location.pathname === "/slots";
   const isAvailabilityPage = location.pathname === "/availability";
+  const isReservationsPage = location.pathname === "/reservations";
 
   function handleLogout() {
     // Remove authentication information
@@ -35,6 +36,11 @@ function Navbar() {
         {!isAvailabilityPage && (
           <Link to="/availability" className="navbar-home-button">
             Check availability
+          </Link>
+        )}
+        {isLoggedIn && canBookTable(role) && !isReservationsPage && (
+          <Link to="/reservations" className="navbar-home-button">
+            My reservations
           </Link>
         )}
         {isLoggedIn && canManageSlots(role) && !isManageSlotsPage && (

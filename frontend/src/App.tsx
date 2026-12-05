@@ -9,6 +9,7 @@ import BookTable from './pages/BookTable'
 import Home from './pages/Home'
 import Login from './pages/Login'
 import ManageSlots from './pages/ManageSlots'
+import ManageReservations from './pages/ManageReservations'
 import Register from './pages/Register'
 import { BOOK_TABLE_ROLES, MANAGE_SLOTS_ROLES } from './utils/roles'
 
@@ -27,6 +28,14 @@ function App() {
           element={
             <ProtectedRoute allowedRoles={BOOK_TABLE_ROLES}>
               <BookTable />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/reservations"
+          element={
+            <ProtectedRoute allowedRoles={BOOK_TABLE_ROLES}>
+              <ManageReservations />
             </ProtectedRoute>
           }
         />

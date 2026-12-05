@@ -83,10 +83,18 @@ describe("User Endpoints (/api/v1/users)", () => {
     });
 
     it("returns 500 when database query fails", async () => {
-      poolQuery.mockRejectedValueOnce(new Error("DB error") as never);
+      const consoleSpy = jest
+        .spyOn(console, "error")
+        .mockImplementation(() => {});
+      try {
+        poolQuery.mockRejectedValueOnce(new Error("DB error") as never);
 
-      const res = await request(app).get("/api/v1/users");
-      expect(res.status).toBe(500);
+        const res = await request(app).get("/api/v1/users");
+        expect(res.status).toBe(500);
+        expect(consoleSpy).toHaveBeenCalled();
+      } finally {
+        consoleSpy.mockRestore();
+      }
     });
   });
 
@@ -107,17 +115,33 @@ describe("User Endpoints (/api/v1/users)", () => {
     });
 
     it("returns 500 when multiple users share same UID", async () => {
-      poolQuery.mockResolvedValueOnce({
-        rows: [sampleUser, sampleUser],
-      } as never);
+      const consoleSpy = jest
+        .spyOn(console, "error")
+        .mockImplementation(() => {});
+      try {
+        poolQuery.mockResolvedValueOnce({
+          rows: [sampleUser, sampleUser],
+        } as never);
 
-      const res = await request(app).get("/api/v1/users/duplicate-uid");
-      expect(res.status).toBe(500);
+        const res = await request(app).get("/api/v1/users/duplicate-uid");
+        expect(res.status).toBe(500);
+        expect(consoleSpy).toHaveBeenCalled();
+      } finally {
+        consoleSpy.mockRestore();
+      }
     });
 
     it("handles whitespace or blank firebase_uid", async () => {
-      const res = await request(app).get("/api/v1/users/%20");
-      expect(res.status).toBe(500);
+      const consoleSpy = jest
+        .spyOn(console, "error")
+        .mockImplementation(() => {});
+      try {
+        const res = await request(app).get("/api/v1/users/%20");
+        expect(res.status).toBe(500);
+        expect(consoleSpy).toHaveBeenCalled();
+      } finally {
+        consoleSpy.mockRestore();
+      }
     });
   });
 

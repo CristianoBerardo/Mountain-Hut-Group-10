@@ -10,7 +10,7 @@ export function formatTime(time: string): string {
 /** Normalises a backend date ('YYYY-MM-DD' or ISO timestamp) to 'YYYY-MM-DD'. */
 export function toDateKey(date: string): string {
     if (/^\d{4}-\d{2}-\d{2}$/.test(date)) return date;
-    return localKey(new Date(date));
+    return localDateKey(new Date(date));
 }
 
 /** 'YYYY-MM-DD' -> e.g. 'Tue 10 Nov 2026' */
@@ -24,10 +24,10 @@ export function formatDate(dateKey: string): string {
     });
 }
 
-function localKey(d: Date): string {
-    const mm = String(d.getMonth() + 1).padStart(2, "0");
-    const dd = String(d.getDate()).padStart(2, "0");
-    return `${d.getFullYear()}-${mm}-${dd}`;
+export function localDateKey(date: Date): string {
+    const mm = String(date.getMonth() + 1).padStart(2, "0");
+    const dd = String(date.getDate()).padStart(2, "0");
+    return `${date.getFullYear()}-${mm}-${dd}`;
 }
 
 // ---------- Booking (MH-01) ----------

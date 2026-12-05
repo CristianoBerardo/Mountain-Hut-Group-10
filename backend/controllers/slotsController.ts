@@ -25,6 +25,21 @@ export class SlotsController {
   }
 
   /** Validate the HTTP request and delegate to the repository. */
+  async getUpcomingMealSlots(
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> {
+    try {
+      const result = await this.slotsRepository.getUpcomingMealSlots();
+      res.status(200).json(result);
+    } catch (error) {
+      // Preserve typed errors for the shared HTTP error handler.
+      next(error);
+    }
+  }
+
+  /** Validate the HTTP request and delegate to the repository. */
   async getMealSlotById(
     req: Request,
     res: Response,

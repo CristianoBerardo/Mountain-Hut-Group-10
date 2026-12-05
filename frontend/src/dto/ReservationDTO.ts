@@ -71,3 +71,15 @@ export interface AllergenGroupDTO {
   people_count: number;
   allergens: AllergenType[];
 }
+
+export interface UpdateReservationDTO {
+  meal_slot_id?: string;
+  party_size?: number;
+  allergens?: AllergenGroupDTO[];
+  preferences?: string;
+}
+
+export interface UpdateReservationResponseDTO {
+  reservation: ReservationDTO;
+  tables: AssignedTableDTO[];
+}
