@@ -43,6 +43,7 @@ function createEmailConfiguration() {
   const sender = requiredString(account.user, "gmail-account.json: user");
   const client = nodemailer.createTransport({
     service: "gmail",
+    secure: true,
     connectionTimeout: 15000,
     greetingTimeout: 15000,
     socketTimeout: 30000,
