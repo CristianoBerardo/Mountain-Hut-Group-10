@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { getAvailableSlots, getSlotDetails, getSlots } from "../api/slotAPI";
+import { getAvailableSlots, getSlotDetails, getSlots, getUpcomingSlots } from "../api/slotAPI";
 import { getActiveTables } from "../api/tableAPI";
 import Navbar from "../components/Navbar";
 import SlotDetails from "../components/slots/SlotDetails";
@@ -11,9 +11,10 @@ import "../styles/ManageSlots.css";
 
 type View = { kind: "create" } | { kind: "details"; slotId: string } | { kind: "empty" };
 
-/** GET /slots, GET /slots/available and GET /tables?active=true */
+/** GET /slots/upcoming, GET /slots, GET /slots/available and GET /tables?active=true */
 async function fetchOverview() {
-    const [slots, capacityRows, tables] = await Promise.all([
+    const [upcomingSlots, allSlots, capacityRows, tables] = await Promise.all([
+        getUpcomingSlots(),
         getSlots(),
         getAvailableSlots(),
         getActiveTables(),
@@ -24,11 +25,12 @@ async function fetchOverview() {
             { tables: c.active_tables_count, seats: c.total_capacity, booked: c.total_booked },
         ]),
     );
-    return { slots, tables, capacities };
+    return { upcomingSlots, allSlots, tables, capacities };
 }
 
 function ManageSlots() {
-    const [slots, setSlots] = useState<MealSlotDTO[]>([]);
+    const [upcomingSlots, setUpcomingSlots] = useState<MealSlotDTO[]>([]);
+    const [allSlots, setAllSlots] = useState<MealSlotDTO[]>([]);
     const [capacities, setCapacities] = useState<Record<string, SlotCapacity>>({});
     const [tables, setTables] = useState<DiningTableDTO[]>([]);
     const [details, setDetails] = useState<MealSlotDetailsDTO | null>(null);
@@ -38,7 +40,8 @@ function ManageSlots() {
     const [notice, setNotice] = useState("");
 
     const applyOverview = useCallback((data: Awaited<ReturnType<typeof fetchOverview>>) => {
-        setSlots(data.slots);
+        setUpcomingSlots(data.upcomingSlots);
+        setAllSlots(data.allSlots);
         setTables(data.tables);
         setCapacities(data.capacities);
     }, []);
@@ -105,7 +108,7 @@ function ManageSlots() {
                 ) : (
                     <div className="slots-layout">
                         <SlotList
-                            slots={slots}
+                            slots={upcomingSlots}
                             capacities={capacities}
                             selectedId={selectedId}
                             onSelect={selectSlot}
@@ -115,7 +118,7 @@ function ManageSlots() {
                         {view.kind === "create" && (
                             <SlotForm
                                 tables={tables}
-                                slots={slots}
+                                slots={allSlots}
                                 onCreated={handleCreated}
                                 onCancel={() => setView({ kind: "empty" })}
                                 onTableCreated={(t) => setTables((prev) => [...prev, t])}

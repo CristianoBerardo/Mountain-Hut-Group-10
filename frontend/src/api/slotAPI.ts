@@ -12,6 +12,10 @@ export function getSlots(): Promise<MealSlotDTO[]> {
     return requestJSON<MealSlotDTO[]>("/slots");
 }
 
+export function getUpcomingSlots(): Promise<MealSlotDTO[]> {
+    return requestJSON<MealSlotDTO[]>("/slots/upcoming");
+}
+
 /**
  * Slots that have at least one table, with their seat availability.
  * The backend answers 404 when there are none: treated as an empty list.

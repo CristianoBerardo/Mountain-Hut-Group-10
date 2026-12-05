@@ -135,6 +135,46 @@ describe("GET /api/v1/slots", () => {
   });
 });
 
+describe("GET /api/v1/slots/upcoming", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it("retrieves meal slots from today onwards", async () => {
+    poolQuery.mockResolvedValueOnce({ rows: [validSlot] } as never);
+
+    const response = await request(app).get("/api/v1/slots/upcoming");
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual([validSlot]);
+    expect(poolQuery).toHaveBeenCalledWith(
+      expect.stringContaining(
+        "SELECT * FROM meal_slot WHERE date >= CURRENT_DATE ORDER BY created_at ASC",
+      ),
+    );
+  });
+
+  it("returns 500 on unexpected database failure", async () => {
+    const consoleSpy = jest
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    try {
+      poolQuery.mockRejectedValueOnce(new Error("DB error") as never);
+
+      const response = await request(app).get("/api/v1/slots/upcoming");
+
+      expect(response.status).toBe(500);
+      expect(response.body).toEqual({
+        code: "INTERNAL_SERVER_ERROR",
+        error: "Unable to retrieve upcoming meal slots.",
+      });
+      expect(consoleSpy).toHaveBeenCalled();
+    } finally {
+      consoleSpy.mockRestore();
+    }
+  });
+});
+
 describe("GET /api/v1/slots/:id", () => {
   beforeEach(() => {
     jest.clearAllMocks();
