@@ -90,7 +90,6 @@ sections:
 
   - Inproved out GitHub workflow
   - All the team maintained a pace of roughly 8 hours per week per member
-  - Better usage of AI
 
 - Which ones you were not able to achieve? Why?
 
