@@ -1237,6 +1237,74 @@
         }
       }
     },
+    "/api/v1/users/search": {
+      "get": {
+        "tags": ["Users"],
+        "summary": "Search hikers by name, surname, email, or mobile number",
+        "operationId": "searchHikers",
+        "security": [{ "BearerAuth": [] }],
+        "x-roles": ["EMPLOYEE", "WARDEN"],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "Search term matched case-insensitively against name, surname, email, and mobile_number"
+          }
+        ],
+        "responses": {
+          "200": { "description": "Matching hikers returned successfully" },
+          "400": { "description": "Missing or empty search query" },
+          "401": { "description": "Authorization header missing or invalid" },
+          "403": {
+            "description": "Forbidden: User does not have the required role"
+          },
+          "500": { "description": "Internal server error" }
+        }
+      }
+    },
+    "/api/v1/users/hiker": {
+      "post": {
+        "tags": ["Users"],
+        "summary": "Create a temporary or full hiker profile on behalf of an employee",
+        "operationId": "createHikerByEmployee",
+        "security": [{ "BearerAuth": [] }],
+        "x-roles": ["EMPLOYEE", "WARDEN"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["mode", "name"],
+                "properties": {
+                  "mode": { "type": "string", "enum": ["temporary", "full"] },
+                  "name": { "type": "string" },
+                  "surname": { "type": "string" },
+                  "email": { "type": "string", "format": "email" },
+                  "mobile_number": { "type": "string" },
+                  "notes": { "type": "string" },
+                  "emergency_contact": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Hiker created (includes generatedPassword when mode is full)"
+          },
+          "400": { "description": "Invalid request" },
+          "401": { "description": "Authorization header missing or invalid" },
+          "403": {
+            "description": "Forbidden: User does not have the required role"
+          },
+          "409": { "description": "Hiker with email already exists" },
+          "500": { "description": "Internal server error" }
+        }
+      }
+    },
     "/api/v1/users/{firebase_uid}": {
       "get": {
         "tags": ["Users"],
