@@ -7,9 +7,7 @@ import {
 } from "../services/emailService";
 import { UserRole } from "../types/UserRole";
 import { assertCanAccessReservation } from "../utils/authorization";
-import {
-  InvalidRequestError,
-} from "../errors/AppError";
+import { InvalidRequestError } from "../errors/AppError";
 import {
   optionalString,
   positiveInteger,
@@ -108,13 +106,21 @@ export class ReservationController {
 
       assertCanAccessReservation(input.hiker_id, user.id, user.role);
 
-      const result = await this.reservationRepository.createReservation(input);
+      const isEmployeeBooking =
+        user.role === UserRole.EMPLOYEE || user.role === UserRole.WARDEN;
+      const result = await this.reservationRepository.createReservation({
+        ...input,
+        isEmployeeBooking,
+      });
 
       try {
         const hiker = await this.userRepository.getUserById({
           id: input.hiker_id,
         });
-        if (hiker.role === UserRole.HIKER) {
+        const isTemporaryHiker =
+          hiker.firebase_uid.startsWith("temp-") ||
+          hiker.email.endsWith("@temporary.local");
+        if (hiker.role === UserRole.HIKER && !isTemporaryHiker) {
           await sendReservationConfirmation(hiker.email, {
             hikerName: hiker.name,
             hikerSurname: hiker.surname,
