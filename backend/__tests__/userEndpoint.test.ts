@@ -1,4 +1,5 @@
 import request from "supertest";
+import { adminAuth } from "../config/firebaseAdmin";
 import app from "../app";
 import { pool } from "../connections/PostgreSQL/database";
 import { UserRepository } from "../repository/UserRepository";
@@ -16,6 +17,8 @@ jest.mock("../config/firebaseAdmin", () => ({
   adminAuth: {
     verifyIdToken: jest.fn(),
     setCustomUserClaims: jest.fn(),
+    createUser: jest.fn(),
+    deleteUser: jest.fn(),
   },
 }));
 
@@ -142,6 +145,102 @@ describe("User Endpoints (/api/v1/users)", () => {
       } finally {
         consoleSpy.mockRestore();
       }
+    });
+  });
+
+  describe("GET /api/v1/users/search", () => {
+    it("returns matching hikers", async () => {
+      poolQuery.mockResolvedValueOnce({ rows: [sampleUser] } as never);
+
+      const res = await request(app).get("/api/v1/users/search?q=Mario");
+      expect(res.status).toBe(200);
+      expect(res.body).toHaveLength(1);
+      expect(res.body[0].name).toBe(sampleUser.name);
+    });
+
+    it("returns 400 when query parameter q is missing", async () => {
+      const res = await request(app).get("/api/v1/users/search");
+      expect(res.status).toBe(400);
+      expect(res.body.code).toBe("INVALID_REQUEST");
+    });
+  });
+
+  describe("POST /api/v1/users/hiker", () => {
+    it("creates a temporary hiker with name and optional phone", async () => {
+      poolQuery.mockResolvedValueOnce({
+        rows: [
+          {
+            id: "temp-uuid-1",
+            firebase_uid: "temp-123",
+            name: "Luca",
+            surname: "",
+            email: "temp-123@temporary.local",
+            mobile_number: "+39111222",
+            notes: null,
+            emergency_contact: null,
+            role: UserRole.HIKER,
+          },
+        ],
+      } as never);
+
+      const res = await request(app)
+        .post("/api/v1/users/hiker")
+        .send({ mode: "temporary", name: "Luca", mobile_number: "+39111222" });
+
+      expect(res.status).toBe(201);
+      expect(res.body.hiker.name).toBe("Luca");
+      expect(res.body.generatedPassword).toBeUndefined();
+      expect(adminAuth.createUser).not.toHaveBeenCalled();
+    });
+
+    it("creates a full hiker account in Firebase and PostgreSQL with generated password", async () => {
+      (adminAuth.createUser as jest.Mock).mockResolvedValueOnce({
+        uid: "fb-new-hiker",
+      });
+      (adminAuth.setCustomUserClaims as jest.Mock).mockResolvedValueOnce(
+        undefined,
+      );
+      poolQuery.mockResolvedValueOnce({
+        rows: [
+          {
+            id: "full-uuid-1",
+            firebase_uid: "fb-new-hiker",
+            name: "Anna",
+            surname: "Verdi",
+            email: "anna@example.com",
+            mobile_number: "+39333444",
+            notes: null,
+            emergency_contact: null,
+            role: UserRole.HIKER,
+          },
+        ],
+      } as never);
+
+      const res = await request(app).post("/api/v1/users/hiker").send({
+        mode: "full",
+        name: "Anna",
+        surname: "Verdi",
+        email: "anna@example.com",
+        mobile_number: "+39333444",
+      });
+
+      expect(res.status).toBe(201);
+      expect(res.body.hiker.email).toBe("anna@example.com");
+      expect(typeof res.body.generatedPassword).toBe("string");
+      expect(res.body.generatedPassword.length).toBeGreaterThanOrEqual(8);
+      expect(adminAuth.setCustomUserClaims).toHaveBeenCalledWith(
+        "fb-new-hiker",
+        { role: UserRole.HIKER },
+      );
+    });
+
+    it("returns 400 for invalid mode", async () => {
+      const res = await request(app)
+        .post("/api/v1/users/hiker")
+        .send({ mode: "unknown", name: "Luca" });
+
+      expect(res.status).toBe(400);
+      expect(res.body.code).toBe("INVALID_REQUEST");
     });
   });
 
