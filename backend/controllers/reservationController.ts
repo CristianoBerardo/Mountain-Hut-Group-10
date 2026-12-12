@@ -6,7 +6,11 @@ import {
   sendReservationUpdate,
 } from "../services/emailService";
 import { UserRole } from "../types/UserRole";
-import { assertCanAccessReservation } from "../utils/authorization";
+import {
+  assertCanAccessReservation,
+  isStaffRole,
+} from "../utils/authorization";
+import { isTemporaryHiker } from "../utils/hikerProfile";
 import { InvalidRequestError } from "../errors/AppError";
 import {
   optionalString,
@@ -106,8 +110,7 @@ export class ReservationController {
 
       assertCanAccessReservation(input.hiker_id, user.id, user.role);
 
-      const isStaffBooking =
-        user.role === UserRole.EMPLOYEE || user.role === UserRole.WARDEN;
+      const isStaffBooking = isStaffRole(user.role);
       const result = await this.reservationRepository.createReservation({
         ...input,
         isStaffBooking,
@@ -117,10 +120,7 @@ export class ReservationController {
         const hiker = await this.userRepository.getUserById({
           id: input.hiker_id,
         });
-        const isTemporaryHiker =
-          hiker.firebase_uid.startsWith("temp-") ||
-          hiker.email.endsWith("@temporary.local");
-        if (hiker.role === UserRole.HIKER && !isTemporaryHiker) {
+        if (hiker.role === UserRole.HIKER && !isTemporaryHiker(hiker)) {
           await sendReservationConfirmation(hiker.email, {
             hikerName: hiker.name,
             hikerSurname: hiker.surname,
@@ -219,7 +219,7 @@ export class ReservationController {
         const hiker = await this.userRepository.getUserById({
           id: reservation.hiker_id,
         });
-        if (hiker.role === UserRole.HIKER) {
+        if (hiker.role === UserRole.HIKER && !isTemporaryHiker(hiker)) {
           await sendReservationUpdate(hiker.email, {
             hikerName: hiker.name,
             hikerSurname: hiker.surname,

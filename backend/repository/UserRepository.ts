@@ -5,6 +5,7 @@ import { HikerDTO } from "../models/dto/HikerDTO";
 import { uuidv4 } from "../tools/uuidv4";
 import { createHikerDTO, UserDTO } from "../types/UserDTOType";
 import { UserRole } from "../types/UserRole";
+import { buildTemporaryHikerIdentifiers } from "../utils/hikerProfile";
 import { requiredString } from "../utils/requestValidation";
 import { throwRepositoryError } from "./utils/repositoryErrors";
 
@@ -235,8 +236,8 @@ export class UserRepository {
       const cleanName = requiredString(name, "name");
       const cleanPhone = mobile_number?.trim() ?? "";
       const tempId = uuidv4();
-      const firebaseUid = `temp-${tempId}`;
-      const placeholderEmail = `temp-${tempId}@temporary.local`;
+      const { firebaseUid, placeholderEmail } =
+        buildTemporaryHikerIdentifiers(tempId);
 
       const result = await pool.query<UserRow>(
         `INSERT INTO "user" (
