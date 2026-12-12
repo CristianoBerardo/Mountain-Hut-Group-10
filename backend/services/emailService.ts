@@ -59,6 +59,86 @@ export async function sendReservationUpdate(
   });
 }
 
+export interface PasswordResetEmailDetails {
+  name?: string;
+  resetUrl: string;
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+export async function sendPasswordResetEmail(
+  to: string,
+  details: PasswordResetEmailDetails,
+): Promise<void> {
+  const subject = "Mountain Hut - Reset Your Password";
+  const text = buildPasswordResetText(details);
+  const html = buildPasswordResetHtml(details);
+
+  const { client, sender } = getEmailConfiguration();
+  await client.sendMail({
+    from: { name: "Mountain Hut", address: sender },
+    to,
+    subject,
+    text,
+    html,
+  });
+}
+
+function buildPasswordResetText(d: PasswordResetEmailDetails): string {
+  const greeting = d.name?.trim() ? `Dear ${d.name.trim()},` : "Hello,";
+
+  return [
+    greeting,
+    "",
+    "We received a request to reset the password for your Mountain Hut account.",
+    "Open the link below to set a new password (valid for 24 hours):",
+    "",
+    d.resetUrl,
+    "",
+    "If you did not request a password reset, you can safely ignore this email.",
+    "",
+    "Mountain Hut Team",
+  ].join("\n");
+}
+
+function buildPasswordResetHtml(d: PasswordResetEmailDetails): string {
+  const greeting = d.name?.trim()
+    ? `Dear <strong>${escapeHtml(d.name.trim())}</strong>,`
+    : "Hello,";
+  const safeUrl = escapeHtml(d.resetUrl);
+
+  return `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e8e9df; border-radius: 8px; background-color: #ffffff; color: #23332c;">
+      <h2 style="color: #315440; margin-top: 0;">🏔️ Mountain Hut - Reset Your Password</h2>
+      <p>${greeting}</p>
+      <p>We received a request to reset the password for your Mountain Hut account.</p>
+      <p style="margin: 24px 0;">
+        <a href="${safeUrl}" style="display: inline-block; padding: 12px 24px; background-color: #315440; color: #ffffff; text-decoration: none; border-radius: 5px; font-weight: bold;">
+          Reset Password
+        </a>
+      </p>
+      <p style="font-size: 13px; color: #4a5568;">
+        Or copy and paste this link into your browser:<br />
+        <a href="${safeUrl}" style="color: #315440; word-break: break-all;">${safeUrl}</a>
+      </p>
+      <p style="font-size: 13px; color: #718096;">
+        ⏱️ <em>This link is valid for <strong>24 hours</strong> and can only be used once.</em>
+      </p>
+      <p style="font-size: 13px; color: #718096;">
+        If you did not request this reset, you can safely ignore this email.
+      </p>
+      <p style="color: #4a5568; font-weight: bold;">Mountain Hut Staff</p>
+    </div>
+  `;
+}
+
 function buildConfirmationText(d: ReservationEmailDetails): string {
   const tableList = d.tables
     .map(t => `- Table ${t.tableNumber} (${t.seatsAssigned} seats)`)

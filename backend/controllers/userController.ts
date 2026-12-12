@@ -114,6 +114,7 @@ export class UserController {
 
         await adminAuth.setCustomUserClaims(firebaseUser.uid, {
           role: UserRole.HIKER,
+          requirePasswordReset: true,
         });
 
         const hiker = await this.userRespository.createHiker({
