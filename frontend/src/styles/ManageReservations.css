@@ -408,9 +408,11 @@
   border-radius: 6px;
 }
 
-.reservation-allergen-groups>legend {
+.reservation-allergen-groups>legend,
+.reservation-preferences-section > legend {
   padding: 0 6px;
   color: #344a3d;
+  font-size: 15px;
   font-weight: 600;
 }
 
@@ -734,29 +736,14 @@
   flex-direction: column;
   gap: 10px;
   grid-column: 1 / -1;
+  min-width: 0;
+  margin: 0;
   padding: 12px;
   background: #f7f6f1;
   border: 1px solid #d9e0d6;
   border-radius: 6px;
 }
 
-.reservation-preferences-heading {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.reservation-preferences-heading > span {
-  color: #344a3d;
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.reservation-preferences-heading small {
-  color: #6b756d;
-  font-size: 12px;
-}
 
 .reservation-preferences-label {
   padding-top: 8px;

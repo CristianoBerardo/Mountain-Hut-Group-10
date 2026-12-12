@@ -653,7 +653,7 @@ function ManageReservations() {
                           </>
                         )}
 
-                        <label className="client-field reservation-party-size-field">
+                        <div className="client-field reservation-party-size-field">
                           <span>Party size </span>
                           <div className="reservation-party-size-control">
                             <button
@@ -672,6 +672,7 @@ function ManageReservations() {
                             </button>
                             <input
                               type="number"
+                              aria-label="Party size"
                               min={1}
                               step={1}
                               value={draft.party_size}
@@ -698,7 +699,7 @@ function ManageReservations() {
                               +
                             </button>
                           </div>
-                        </label>
+                        </div>
 
                         <fieldset className="reservation-allergen-groups">
                           <legend>Allergens</legend>
@@ -913,15 +914,14 @@ function ManageReservations() {
                           </button>
                         </fieldset>
 
-                        <section className="reservation-preferences-section">
-                          <div className="reservation-preferences-heading">
-                            <span>Other requirements</span>
-                          </div>
+                        <fieldset className="reservation-preferences-section">
+                          <legend>Other requirements</legend>
                           <label className="reservation-preferences-field">
                             <span className="reservation-preferences-label">
-
+                              Requirements
                             </span>
                             <textarea
+                              id="reservation-preferences"
                               value={draft.preferences}
                               onChange={(event) => {
                                 setDraft({
@@ -934,7 +934,7 @@ function ManageReservations() {
                               placeholder="Dietary preferences or other requests"
                             />
                           </label>
-                        </section>
+                        </fieldset>
 
                         {formError && (
                           <p className="client-error" role="alert">
