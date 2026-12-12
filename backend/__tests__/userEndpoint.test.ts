@@ -230,7 +230,7 @@ describe("User Endpoints (/api/v1/users)", () => {
       expect(res.body.generatedPassword.length).toBeGreaterThanOrEqual(8);
       expect(adminAuth.setCustomUserClaims).toHaveBeenCalledWith(
         "fb-new-hiker",
-        { role: UserRole.HIKER },
+        { role: UserRole.HIKER, requirePasswordReset: true },
       );
     });
 
