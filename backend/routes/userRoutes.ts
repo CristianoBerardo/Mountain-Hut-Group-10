@@ -15,6 +15,21 @@ router.get(
   userController.getUsers.bind(userController),
 );
 
+
+router.get(
+  "/search",
+  authenticateToken,
+  authorizeRole(UserRole.EMPLOYEE, UserRole.WARDEN),
+  userController.searchHikers.bind(userController),
+);
+
+router.post(
+  "/hiker",
+  authenticateToken,
+  authorizeRole(UserRole.EMPLOYEE, UserRole.WARDEN),
+  userController.createHikerByEmployee.bind(userController),
+);
+
 router.get(
   "/:firebase_uid",
   userController.getUserByFirebaseUid.bind(userController),

@@ -1477,3 +1477,143 @@ describe("US6 reservation updates and hiker lookup", () => {
     consoleError.mockRestore();
   });
 });
+
+describe("MH-07 Employee reservation time constraint & temporary hiker", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (pool.connect as jest.Mock).mockResolvedValue({
+      query: clientQuery,
+      release: jest.fn(),
+    });
+  });
+
+  it("allows EMPLOYEE to book a slot less than 2 hours ahead and skips email for temporary hiker", async () => {
+    const soon = new Date(Date.now() + 30 * 60 * 1000);
+    const soonDate = soon.toISOString().slice(0, 10);
+    const soonTime = `${soon.toISOString().slice(11, 16)}:00`;
+
+    // 1. UserController/ReservationController: employee user lookup
+    poolQuery
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            id: "emp-1",
+            firebase_uid: "test-uid",
+            name: "Emp",
+            email: "emp@hut.com",
+            role: "EMPLOYEE",
+            surname: null,
+            mobile_number: null,
+            notes: null,
+            emergency_contact: null,
+          },
+        ],
+      } as never)
+      // 2. Temporary hiker lookup for confirmation email
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            id: hikerId,
+            firebase_uid: "temp-123",
+            name: "WalkIn",
+            surname: "",
+            email: "temp-123@temporary.local",
+            mobile_number: "",
+            notes: null,
+            emergency_contact: null,
+            role: "HIKER",
+          },
+        ],
+      } as never);
+
+    clientQuery
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            id: slotId,
+            date: soonDate,
+            starts_at: soonTime,
+            ends_at: "23:59:00",
+          },
+        ],
+      })
+      .mockResolvedValueOnce({ rows: [] }) // dupCheck
+      .mockResolvedValueOnce({ rows: [] }) // BEGIN
+      .mockResolvedValueOnce({ rows: [] }) // FOR UPDATE
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            dining_table_id: tableId,
+            table_number: 1,
+            capacity: 4,
+            booked: 0,
+            free: 4,
+          },
+        ],
+      })
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            id: reservation.id,
+            hiker_id: hikerId,
+            meal_slot_id: slotId,
+            party_size: 2,
+            status: "CONFIRMED",
+            preferences: null,
+            created_at: new Date().toISOString(),
+          },
+        ],
+      })
+      .mockResolvedValueOnce({ rows: [] }) // insert reservation_table
+      .mockResolvedValueOnce({ rows: [] }); // COMMIT
+
+    const response = await request(app)
+      .post("/api/v1/reservations")
+      .send({ hiker_id: hikerId, meal_slot_id: slotId, party_size: 2 });
+
+    expect(response.status).toBe(201);
+    expect(sendReservationConfirmation).not.toHaveBeenCalled();
+  });
+
+  it("rejects EMPLOYEE booking when slot has already started", async () => {
+    const past = new Date(Date.now() - 10 * 60 * 1000);
+    const pastDate = past.toISOString().slice(0, 10);
+    const pastTime = `${past.toISOString().slice(11, 16)}:00`;
+
+    poolQuery.mockResolvedValueOnce({
+      rows: [
+        {
+          id: "emp-1",
+          firebase_uid: "test-uid",
+          name: "Emp",
+          email: "emp@hut.com",
+          role: "EMPLOYEE",
+          surname: null,
+          mobile_number: null,
+          notes: null,
+          emergency_contact: null,
+        },
+      ],
+    } as never);
+
+    clientQuery.mockResolvedValueOnce({
+      rows: [
+        {
+          id: slotId,
+          date: pastDate,
+          starts_at: pastTime,
+          ends_at: "23:59:00",
+        },
+      ],
+    });
+
+    const response = await request(app)
+      .post("/api/v1/reservations")
+      .send({ hiker_id: hikerId, meal_slot_id: slotId, party_size: 2 });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error).toBe(
+      "Reservations cannot be made after the beginning of the time slot",
+    );
+  });
+});
