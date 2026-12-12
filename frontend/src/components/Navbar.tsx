@@ -1,5 +1,9 @@
 import { MdLogin, MdLogout } from "react-icons/md";
-import { canBookTable, canManageSlots } from "../utils/roles";
+import {
+  canBookTable,
+  canManageSlots,
+  canReserveForHiker,
+} from "../utils/roles";
 import { useLocation, Link } from "react-router-dom";
 
 function Navbar() {
@@ -13,6 +17,7 @@ function Navbar() {
   const isAuthPage =
     location.pathname === "/login" || location.pathname === "/register";
   const isManageSlotsPage = location.pathname === "/slots";
+  const isEmployeeReservePage = location.pathname === "/employee/reserve";
   const isAvailabilityPage = location.pathname === "/availability";
   const isReservationsPage = location.pathname === "/reservations";
 
@@ -46,6 +51,11 @@ function Navbar() {
         {isLoggedIn && canManageSlots(role) && !isManageSlotsPage && (
           <Link to="/slots" className="navbar-home-button">
             Meal slots
+          </Link>
+        )}
+        {isLoggedIn && canReserveForHiker(role) && !isEmployeeReservePage && (
+          <Link to="/employee/reserve" className="navbar-home-button">
+            Reserve for hiker
           </Link>
         )}
       </div>

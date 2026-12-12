@@ -11,7 +11,12 @@ import Login from './pages/Login'
 import ManageSlots from './pages/ManageSlots'
 import ManageReservations from './pages/ManageReservations'
 import Register from './pages/Register'
-import { BOOK_TABLE_ROLES, MANAGE_SLOTS_ROLES } from './utils/roles'
+import {
+  BOOK_TABLE_ROLES,
+  EMPLOYEE_RESERVATION_ROLES,
+  MANAGE_SLOTS_ROLES,
+} from "./utils/roles";
+import EmployeeReserve from './pages/EmployeeReserve';
 
 function App() {
 
@@ -48,9 +53,18 @@ function App() {
             </ProtectedRoute>
           }
         />
+        {/* MH-07: employees and wardens can reserve for an hiker */}
+        <Route
+          path="/employee/reserve"
+          element={
+            <ProtectedRoute allowedRoles={EMPLOYEE_RESERVATION_ROLES}>
+              <EmployeeReserve />
+            </ProtectedRoute>
+          }
+        />
       </Routes>
     </BrowserRouter>
-  )
+  );
 }
 
 export default App
