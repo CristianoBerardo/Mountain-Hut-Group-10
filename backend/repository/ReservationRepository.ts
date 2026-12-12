@@ -258,10 +258,10 @@ export class ReservationRepository {
     hiker_id,
     allergens = [],
     preferences,
-    isEmployeeBooking = false,
+    isStaffBooking = false,
   }: CreateReservationDTO & {
     hiker_id: string;
-    isEmployeeBooking?: boolean;
+    isStaffBooking?: boolean;
   }): Promise<{
     reservation: MealReservationDTO;
     tables: Assignment[];
@@ -292,7 +292,7 @@ export class ReservationRepository {
       }
       const slot = slotResult.rows[0];
 
-      if (isEmployeeBooking) {
+      if (isStaffBooking) {
         if (!isBeforeSlotStart(slot.date, slot.starts_at)) {
           throw new InvalidRequestError(
             "Reservations cannot be made after the beginning of the time slot",

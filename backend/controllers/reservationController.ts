@@ -106,11 +106,11 @@ export class ReservationController {
 
       assertCanAccessReservation(input.hiker_id, user.id, user.role);
 
-      const isEmployeeBooking =
+      const isStaffBooking =
         user.role === UserRole.EMPLOYEE || user.role === UserRole.WARDEN;
       const result = await this.reservationRepository.createReservation({
         ...input,
-        isEmployeeBooking,
+        isStaffBooking,
       });
 
       try {
