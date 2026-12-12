@@ -140,7 +140,7 @@ export class AuthController {
     try {
       const body = requestObject(req.body);
       const email = requiredString(body.email, "email").toLowerCase();
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      if (!/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(email)) {
         throw new InvalidRequestError("Please provide a valid email address.");
       }
 
@@ -309,17 +309,27 @@ export class AuthController {
     );
   }
 
+  private normalizeOrigin(value: string): string {
+    const trimmed = value.trim();
+    let end = trimmed.length;
+    while (end > 0 && trimmed[end - 1] === "/") {
+      end -= 1;
+    }
+    return end === trimmed.length ? trimmed : trimmed.slice(0, end);
+  }
+
   private resolveFrontendBaseUrl(req: Request): string {
-    const configured = process.env.FRONTEND_URL?.trim();
+    const configured = process.env.FRONTEND_URL
+      ? this.normalizeOrigin(process.env.FRONTEND_URL)
+      : "";
     if (configured) {
-      return configured.replace(/\/+$/, "");
+      return configured;
     }
     const allowedOrigins = process.env.CORS_ORIGIN
-      ? process.env.CORS_ORIGIN.split(",").map((o) =>
-          o.trim().replace(/\/+$/, ""),
-        )
+      ? process.env.CORS_ORIGIN.split(",").map((o) => this.normalizeOrigin(o))
       : ["http://localhost:5173", "http://localhost:3000"];
-    const origin = req.get("origin")?.trim().replace(/\/+$/, "");
+    const rawOrigin = req.get("origin");
+    const origin = rawOrigin ? this.normalizeOrigin(rawOrigin) : undefined;
     if (origin && allowedOrigins.includes(origin)) {
       return origin;
     }

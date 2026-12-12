@@ -67,7 +67,9 @@ function EmployeeReserve() {
   }, []);
 
   const bookableSlots = slots.filter((s) => isEmployeeBookable(s));
-  const availableDays = [...new Set(bookableSlots.map((s) => s.date))].sort();
+  const availableDays = [...new Set(bookableSlots.map((s) => s.date))].sort(
+    (a, b) => a.localeCompare(b),
+  );
   const daySlots = bookableSlots.filter((s) => s.date === selectedDay);
   const selectedSlot = daySlots.find((s) => s.meal_slot_id === selectedSlotId);
 
