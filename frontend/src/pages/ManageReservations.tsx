@@ -913,21 +913,28 @@ function ManageReservations() {
                           </button>
                         </fieldset>
 
-                        <label className="client-field reservation-preferences-field">
-                          <span>Other requirements</span>
-                          <textarea
-                            value={draft.preferences}
-                            onChange={(event) => {
-                              setDraft({
-                                ...draft,
-                                preferences: event.target.value,
-                              });
-                              setFormError("");
-                            }}
-                            rows={3}
-                            placeholder="Dietary preferences or other requests"
-                          />
-                        </label>
+                        <section className="reservation-preferences-section">
+                          <div className="reservation-preferences-heading">
+                            <span>Other requirements</span>
+                          </div>
+                          <label className="reservation-preferences-field">
+                            <span className="reservation-preferences-label">
+
+                            </span>
+                            <textarea
+                              value={draft.preferences}
+                              onChange={(event) => {
+                                setDraft({
+                                  ...draft,
+                                  preferences: event.target.value,
+                                });
+                                setFormError("");
+                              }}
+                              rows={2}
+                              placeholder="Dietary preferences or other requests"
+                            />
+                          </label>
+                        </section>
 
                         {formError && (
                           <p className="client-error" role="alert">

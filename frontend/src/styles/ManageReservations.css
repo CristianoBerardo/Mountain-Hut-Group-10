@@ -376,7 +376,7 @@
 
 .reservation-editor textarea {
   width: 100%;
-  min-height: 82px;
+  min-height: 64px;
   padding: 8px 10px;
   color: #253c31;
   font: inherit;
@@ -708,7 +708,7 @@
   display: flex;
   justify-content: flex-end;
   gap: 12px;
-  grid-column: 9 / 13;
+  grid-column: 1 / -1;
   align-items: flex-end;
 }
 
@@ -722,7 +722,47 @@
 }
 
 .reservation-preferences-field {
-  grid-column: 1 / 9;
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.reservation-preferences-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  grid-column: 1 / -1;
+  padding: 12px;
+  background: #f7f6f1;
+  border: 1px solid #d9e0d6;
+  border-radius: 6px;
+}
+
+.reservation-preferences-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.reservation-preferences-heading > span {
+  color: #344a3d;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.reservation-preferences-heading small {
+  color: #6b756d;
+  font-size: 12px;
+}
+
+.reservation-preferences-label {
+  padding-top: 8px;
+  color: #344a3d;
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .reservation-editor>.client-error {
