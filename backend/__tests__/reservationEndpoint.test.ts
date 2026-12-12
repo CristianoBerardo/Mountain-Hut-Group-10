@@ -1616,4 +1616,85 @@ describe("MH-07 Employee reservation time constraint & temporary hiker", () => {
       "Reservations cannot be made after the beginning of the time slot",
     );
   });
+
+  it("skips update email when updating a reservation for a temporary hiker", async () => {
+    const existingAssignedTables = [
+      { dining_table_id: tableId, table_number: 1, seats_assigned: 2 },
+    ];
+    poolQuery
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            id: "emp-1",
+            firebase_uid: "test-uid",
+            name: "Emp",
+            email: "emp@hut.com",
+            role: "EMPLOYEE",
+            surname: null,
+            mobile_number: null,
+            notes: null,
+            emergency_contact: null,
+          },
+        ],
+      } as never)
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            ...reservationRow,
+            ...slotTimes,
+            allergens: [],
+            tables: existingAssignedTables,
+          },
+        ],
+      } as never)
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            id: hikerId,
+            firebase_uid: "temp-123",
+            name: "WalkIn",
+            surname: "",
+            email: "temp-123@temporary.local",
+            mobile_number: "",
+            notes: null,
+            emergency_contact: null,
+            role: "HIKER",
+          },
+        ],
+      } as never);
+
+    clientQuery.mockImplementation(
+      async (sql: string, params: unknown[] = []) => {
+        if (sql.includes("SELECT mr.*")) {
+          return { rows: [{ ...reservationRow, ...slotTimes }] };
+        }
+        if (sql.includes("FROM meal_reservation_allergens")) {
+          return { rows: [] };
+        }
+        if (sql.includes("FROM reservation_table rt")) {
+          return { rows: existingAssignedTables };
+        }
+        if (sql.includes("UPDATE meal_reservation")) {
+          return {
+            rows: [
+              {
+                ...reservationRow,
+                party_size: params[0],
+                preferences: params[1],
+                meal_slot_id: params[3],
+              },
+            ],
+          };
+        }
+        return { rows: [] };
+      },
+    );
+
+    const response = await request(app)
+      .patch(`/api/v1/reservations/${reservation.id}`)
+      .send({ preferences: "Outdoor table" });
+
+    expect(response.status).toBe(200);
+    expect(sendReservationUpdate).not.toHaveBeenCalled();
+  });
 });
