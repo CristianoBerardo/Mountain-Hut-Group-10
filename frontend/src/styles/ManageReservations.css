@@ -291,11 +291,13 @@
   grid-template-columns: 110px minmax(0, 1fr) minmax(260px, 1fr);
 }
 
-.reservation-date-time-fields .client-field:nth-child(2) > .reservation-availability-hint {
+.reservation-date-time-fields
+  .client-field:nth-child(2)
+  > .reservation-availability-hint {
   grid-column: 3;
 }
 
-.reservation-editor .client-field>span {
+.reservation-editor .client-field > span {
   font-size: 14px;
 }
 
@@ -408,7 +410,7 @@
   border-radius: 6px;
 }
 
-.reservation-allergen-groups>legend,
+.reservation-allergen-groups > legend,
 .reservation-preferences-section > legend {
   padding: 0 6px;
   color: #344a3d;
@@ -744,7 +746,6 @@
   border-radius: 6px;
 }
 
-
 .reservation-preferences-label {
   padding-top: 8px;
   color: #344a3d;
@@ -752,7 +753,7 @@
   font-weight: 600;
 }
 
-.reservation-editor>.client-error {
+.reservation-editor > .client-error {
   grid-column: 1 / 13;
 }
 
@@ -832,7 +833,9 @@
     grid-template-columns: 96px minmax(0, 1fr);
   }
 
-  .reservation-date-time-fields .client-field:nth-child(2) > .reservation-availability-hint {
+  .reservation-date-time-fields
+    .client-field:nth-child(2)
+    > .reservation-availability-hint {
     grid-column: 2;
   }
 
@@ -862,7 +865,6 @@
   .reservation-allergen-count {
     grid-template-columns: 1fr;
   }
-
 }
 
 @media (max-width: 600px) {
@@ -901,7 +903,9 @@
     grid-column: auto;
   }
 
-  .reservation-date-time-fields .client-field:nth-child(2) > .reservation-availability-hint {
+  .reservation-date-time-fields
+    .client-field:nth-child(2)
+    > .reservation-availability-hint {
     grid-column: auto;
   }
 

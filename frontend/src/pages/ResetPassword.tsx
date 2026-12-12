@@ -125,9 +125,7 @@ function ResetPassword() {
                   <button
                     type="button"
                     className="password-toggle"
-                    onClick={() =>
-                      setShowConfirmPassword(!showConfirmPassword)
-                    }
+                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                     aria-label={
                       showConfirmPassword ? "Hide password" : "Show password"
                     }

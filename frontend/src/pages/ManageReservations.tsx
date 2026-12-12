@@ -273,11 +273,11 @@ function ManageReservations() {
     setDraft((current) =>
       current
         ? {
-          ...current,
-          allergens: current.allergens.map((group, groupIndex) =>
-            groupIndex === index ? update(group) : group,
-          ),
-        }
+            ...current,
+            allergens: current.allergens.map((group, groupIndex) =>
+              groupIndex === index ? update(group) : group,
+            ),
+          }
         : current,
     );
     setFormError("");
@@ -287,12 +287,12 @@ function ManageReservations() {
     setDraft((current) =>
       current
         ? {
-          ...current,
-          allergens: [
-            ...current.allergens,
-            { people_count: 1, allergens: [] },
-          ],
-        }
+            ...current,
+            allergens: [
+              ...current.allergens,
+              { people_count: 1, allergens: [] },
+            ],
+          }
         : current,
     );
     setFormError("");
@@ -302,11 +302,11 @@ function ManageReservations() {
     setDraft((current) =>
       current
         ? {
-          ...current,
-          allergens: current.allergens.filter(
-            (_, groupIndex) => groupIndex !== index,
-          ),
-        }
+            ...current,
+            allergens: current.allergens.filter(
+              (_, groupIndex) => groupIndex !== index,
+            ),
+          }
         : current,
     );
     setOpenAllergenPicker((current) =>
@@ -494,13 +494,13 @@ function ManageReservations() {
                     <dd>
                       {(reservation.allergens ?? []).length
                         ? (reservation.allergens ?? [])
-                          .map(
-                            (group) =>
-                              `${group.people_count}: ${group.allergens
-                                .map((allergen) => ALLERGEN_LABELS[allergen])
-                                .join(", ")}`,
-                          )
-                          .join("; ")
+                            .map(
+                              (group) =>
+                                `${group.people_count}: ${group.allergens
+                                  .map((allergen) => ALLERGEN_LABELS[allergen])
+                                  .join(", ")}`,
+                            )
+                            .join("; ")
                         : "None"}
                     </dd>
                   </div>
@@ -560,20 +560,20 @@ function ManageReservations() {
                                     const firstAvailable = slotsForDate.find(
                                       (slot) =>
                                         slot.available_seats +
-                                        (slot.meal_slot_id ===
+                                          (slot.meal_slot_id ===
                                           reservation.meal_slot_id
-                                          ? reservation.party_size
-                                          : 0) >=
+                                            ? reservation.party_size
+                                            : 0) >=
                                         draft.party_size,
                                     );
                                     setDraft((current) =>
                                       current
                                         ? {
-                                          ...current,
-                                          meal_slot_id:
-                                            firstAvailable?.meal_slot_id ??
-                                            "",
-                                        }
+                                            ...current,
+                                            meal_slot_id:
+                                              firstAvailable?.meal_slot_id ??
+                                              "",
+                                          }
                                         : current,
                                     );
                                     setFormError("");
@@ -620,7 +620,7 @@ function ManageReservations() {
                                     const seatsAvailable =
                                       slot.available_seats +
                                       (slot.meal_slot_id ===
-                                        reservation.meal_slot_id
+                                      reservation.meal_slot_id
                                         ? reservation.party_size
                                         : 0);
                                     const canFitParty =
@@ -646,7 +646,8 @@ function ManageReservations() {
                                   </small>
                                 )}
                                 <p className="reservations-field-hint reservation-availability-hint">
-                                  * Available times must be at least 2 hours ahead.
+                                  * Available times must be at least 2 hours
+                                  ahead.
                                 </p>
                               </label>
                             </div>
@@ -802,8 +803,7 @@ function ManageReservations() {
                                                 ...current,
                                                 allergens:
                                                   current.allergens.filter(
-                                                    (item) =>
-                                                      item !== allergen,
+                                                    (item) => item !== allergen,
                                                   ),
                                               }),
                                             )
@@ -826,9 +826,7 @@ function ManageReservations() {
                                         ? "Close allergen options"
                                         : "Add allergens"
                                     }
-                                    aria-expanded={
-                                      openAllergenPicker === index
-                                    }
+                                    aria-expanded={openAllergenPicker === index}
                                     onClick={() =>
                                       setOpenAllergenPicker((current) =>
                                         current === index ? null : index,
@@ -849,7 +847,9 @@ function ManageReservations() {
                                       setOpenAllergenPicker(null);
                                     }}
                                     onClick={(event) => {
-                                      if (event.target === event.currentTarget) {
+                                      if (
+                                        event.target === event.currentTarget
+                                      ) {
                                         setOpenAllergenPicker(null);
                                       }
                                     }}

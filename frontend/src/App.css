@@ -329,7 +329,7 @@ p {
   margin-bottom: 10px;
 }
 
-.login-card>p {
+.login-card > p {
   font-size: 16px;
   line-height: 1.5;
 
@@ -370,7 +370,6 @@ p {
    ========================================== */
 
 @media (max-width: 600px) {
-
   /* Home */
 
   .home-container {
@@ -468,7 +467,7 @@ p {
   text-align: center;
 }
 
-.stats-container>p {
+.stats-container > p {
   text-align: center;
   color: var(--text);
 }
@@ -721,7 +720,9 @@ p {
   border: 2px solid var(--border);
   border-radius: 10px;
 
-  transition: border-color 0.2s, box-shadow 0.2s;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
 }
 
 .client-field select:focus,
@@ -774,7 +775,9 @@ p {
   border-radius: 10px;
 
   cursor: pointer;
-  transition: filter 0.2s, transform 0.2s;
+  transition:
+    filter 0.2s,
+    transform 0.2s;
 }
 
 .client-button:hover:not(:disabled) {
@@ -907,7 +910,9 @@ p {
   border-radius: 8px;
 
   cursor: pointer;
-  transition: border-color 0.2s, background-color 0.2s;
+  transition:
+    border-color 0.2s,
+    background-color 0.2s;
 }
 
 .calendar-day:hover:not(:disabled) {

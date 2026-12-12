@@ -1,4 +1,12 @@
-import { Box, Container, Divider, Paper, Stack, Text, Title } from "@mantine/core";
+import {
+  Box,
+  Container,
+  Divider,
+  Paper,
+  Stack,
+  Text,
+  Title,
+} from "@mantine/core";
 import { useEffect, useState } from "react";
 import { createReservation } from "../api/reservationAPI";
 import { getAvailableSlots } from "../api/slotAPI";

@@ -1,4 +1,12 @@
-import { Alert, Box, Container, Paper, Stack, Text, Title } from "@mantine/core";
+import {
+  Alert,
+  Box,
+  Container,
+  Paper,
+  Stack,
+  Text,
+  Title,
+} from "@mantine/core";
 import { useEffect, useState } from "react";
 import { createReservation } from "../api/reservationAPI";
 import { getAvailableSlots } from "../api/slotAPI";
@@ -226,7 +234,9 @@ function BookTable() {
 
     const allergenCombos = requirements
       .filter((r) => r.hasAllergies && r.allergens.length > 0)
-      .map((r) => [...r.allergens].sort((a, b) => a.localeCompare(b)).join(","));
+      .map((r) =>
+        [...r.allergens].sort((a, b) => a.localeCompare(b)).join(","),
+      );
     if (allergenCombos.some((c, i) => allergenCombos.indexOf(c) !== i)) {
       setError(
         "Two requirements have the exact same allergens. Please combine them into one.",

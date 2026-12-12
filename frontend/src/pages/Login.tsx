@@ -70,7 +70,9 @@ function Login() {
 
       const tokenResult = await credentials.user.getIdTokenResult(true);
       if (tokenResult.claims.requirePasswordReset === true) {
-        await redirectForMandatoryPasswordReset(credentials.user.email ?? email);
+        await redirectForMandatoryPasswordReset(
+          credentials.user.email ?? email,
+        );
         return;
       }
 
@@ -86,7 +88,10 @@ function Login() {
 
       void navigate(from, { replace: true });
     } catch (err) {
-      if (err instanceof AuthApiError && err.code === "PASSWORD_RESET_REQUIRED") {
+      if (
+        err instanceof AuthApiError &&
+        err.code === "PASSWORD_RESET_REQUIRED"
+      ) {
         await redirectForMandatoryPasswordReset(email);
         return;
       }
@@ -108,9 +113,7 @@ function Login() {
 
       const tokenResult = await credentials.user.getIdTokenResult(true);
       if (tokenResult.claims.requirePasswordReset === true) {
-        await redirectForMandatoryPasswordReset(
-          credentials.user.email ?? "",
-        );
+        await redirectForMandatoryPasswordReset(credentials.user.email ?? "");
         return;
       }
 
@@ -131,9 +134,7 @@ function Login() {
           err instanceof AuthApiError &&
           err.code === "PASSWORD_RESET_REQUIRED"
         ) {
-          await redirectForMandatoryPasswordReset(
-            credentials.user.email ?? "",
-          );
+          await redirectForMandatoryPasswordReset(credentials.user.email ?? "");
           return;
         }
         if (err instanceof Error && err.message.includes("404")) {

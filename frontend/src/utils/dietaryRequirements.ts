@@ -31,8 +31,7 @@ export function formatAllergens(allergens: AllergenType[]): string {
 export function formatRequirements(requirements: PartyRequirement[]): string {
   return requirements
     .filter(
-      (r) =>
-        r.description.trim() || (r.hasAllergies && r.allergens.length > 0),
+      (r) => r.description.trim() || (r.hasAllergies && r.allergens.length > 0),
     )
     .map((requirement) => {
       const count = Number(requirement.peopleCount);

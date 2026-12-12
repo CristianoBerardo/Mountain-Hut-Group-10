@@ -38,7 +38,7 @@
   font-weight: 400;
 }
 
-.book-table-page .client-field>span {
+.book-table-page .client-field > span {
   color: var(--mh-text-label);
 }
 
