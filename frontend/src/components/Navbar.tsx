@@ -15,7 +15,10 @@ function Navbar() {
 
   const isLoggedIn = !!token;
   const isAuthPage =
-    location.pathname === "/login" || location.pathname === "/register";
+    location.pathname === "/login" ||
+    location.pathname === "/register" ||
+    location.pathname === "/forgot-password" ||
+    location.pathname === "/reset-password";
   const isManageSlotsPage = location.pathname === "/slots";
   const isEmployeeReservePage = location.pathname === "/employee/reserve";
   const isAvailabilityPage = location.pathname === "/availability";

@@ -17,6 +17,8 @@ import {
   MANAGE_SLOTS_ROLES,
 } from "./utils/roles";
 import EmployeeReserve from './pages/EmployeeReserve';
+import ForgotPassword from './pages/ForgotPassword';
+import ResetPassword from './pages/ResetPassword';
 
 function App() {
 
@@ -26,6 +28,8 @@ function App() {
         <Route path="/" element={<Home />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/availability" element={<CheckAvailability />} />
         {/* MH-01: only hikers can book a table */}
         <Route

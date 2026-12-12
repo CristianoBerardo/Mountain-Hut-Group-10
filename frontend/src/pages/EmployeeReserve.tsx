@@ -26,6 +26,9 @@ import {
   isEmployeeBookable,
 } from "../utils/slotFormat";
 
+import { Group, PasswordInput, Stack } from "@mantine/core";
+import { useDisclosure } from "@mantine/hooks";
+
 const ALL_ALLERGENS = Object.values(AllergenValues);
 
 interface PartyRequirement {
@@ -119,6 +122,8 @@ function EmployeeReserve() {
   const [bookingResult, setBookingResult] = useState<BookingResult | null>(
     null,
   );
+
+  const [visible, { toggle }] = useDisclosure(false);
 
   useEffect(() => {
     getAvailableSlots()
@@ -617,7 +622,8 @@ function EmployeeReserve() {
               )}
 
               {selectedHiker && (
-                <div
+                <Stack
+                  gap="xs"
                   style={{
                     marginTop: "12px",
                     padding: "12px 14px",
@@ -627,18 +633,29 @@ function EmployeeReserve() {
                     color: "#253c31",
                   }}
                 >
-                  <strong>Selected hiker:</strong> {selectedHiker.name}{" "}
-                  {selectedHiker.surname}{" "}
-                  {isTemporaryHiker(selectedHiker)
-                    ? "(Temporary profile)"
-                    : `(${selectedHiker.email})`}
+                  <div>
+                    <strong>Selected hiker:</strong> {selectedHiker.name}{" "}
+                    {selectedHiker.surname}{" "}
+                    {isTemporaryHiker(selectedHiker)
+                      ? "(Temporary profile)"
+                      : `(${selectedHiker.email})`}
+                  </div>
                   {generatedPassword && (
-                    <p style={{ margin: "6px 0 0", fontWeight: 600 }}>
-                      Generated password (communicate verbally):{" "}
-                      <code>{generatedPassword}</code>
-                    </p>
+                    <Group align="center" gap="sm" wrap="wrap">
+                      <span style={{ fontWeight: 600 }}>
+                        Generated password:
+                      </span>
+                      <PasswordInput
+                        aria-label="Generated password"
+                        value={generatedPassword}
+                        readOnly
+                        visible={visible}
+                        onVisibilityChange={toggle}
+                        style={{ flex: 1, minWidth: "200px" }}
+                      />
+                    </Group>
                   )}
-                </div>
+                </Stack>
               )}
             </div>
 

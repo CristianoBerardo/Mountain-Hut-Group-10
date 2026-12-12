@@ -3,12 +3,12 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import {
   GoogleAuthProvider,
-  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
+  signOut,
 } from "firebase/auth";
 import { Eye, EyeOff } from "lucide-react";
-import { loginUser } from "../api/authAPI";
+import { AuthApiError, loginUser } from "../api/authAPI";
 import "../App.css";
 import AuthTabs from "../components/AuthTabs";
 import Navbar from "../components/Navbar";
@@ -19,21 +19,46 @@ function Login() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const from = (location.state as { from?: string } | null)?.from ?? "/";
+  const locationState = location.state as {
+    from?: string;
+    notice?: string;
+  } | null;
+  const from = locationState?.from ?? "/";
+  const initialNotice = locationState?.notice ?? "";
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
-  const [resetNotice, setResetNotice] = useState("");
+  const [notice, setNotice] = useState(initialNotice);
   const [loading, setLoading] = useState(false);
   const [loadingGoogle, setLoadingGoogle] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+
+  function clearSessionStorage() {
+    sessionStorage.removeItem("jwt_token");
+    sessionStorage.removeItem("name");
+    sessionStorage.removeItem("role");
+    sessionStorage.removeItem("user_id");
+  }
+
+  async function redirectForMandatoryPasswordReset(userEmail: string) {
+    await signOut(auth).catch(() => undefined);
+    clearSessionStorage();
+    void navigate("/forgot-password", {
+      replace: true,
+      state: {
+        email: userEmail.trim(),
+        reason: "password_reset_required",
+      },
+    });
+  }
 
   async function handleLogin(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     setLoading(true);
     setError("");
+    setNotice("");
 
     try {
       // Firebase login
@@ -43,13 +68,15 @@ function Login() {
         password,
       );
 
-      const token = await credentials.user.getIdToken();
+      const tokenResult = await credentials.user.getIdTokenResult(true);
+      if (tokenResult.claims.requirePasswordReset === true) {
+        await redirectForMandatoryPasswordReset(credentials.user.email ?? email);
+        return;
+      }
 
-      const response = await loginUser(token);
+      const response = await loginUser(tokenResult.token);
 
       const tokenWithRole = await credentials.user.getIdToken(true);
-
-      console.log("User logged in successfully:", tokenWithRole);
 
       // Save JWT for subsequent API requests
       sessionStorage.setItem("jwt_token", tokenWithRole);
@@ -59,59 +86,56 @@ function Login() {
 
       void navigate(from, { replace: true });
     } catch (err) {
+      if (err instanceof AuthApiError && err.code === "PASSWORD_RESET_REQUIRED") {
+        await redirectForMandatoryPasswordReset(email);
+        return;
+      }
       setError(err instanceof Error ? err.message : "Login failed");
     } finally {
       setLoading(false);
     }
   }
 
-  async function handleForgotPassword() {
-    setError("");
-    setResetNotice("");
-    if (!email.trim()) {
-      setError("Enter your email address first to reset your password.");
-      return;
-    }
-    try {
-      await sendPasswordResetEmail(auth, email.trim());
-      setResetNotice("Password reset email sent. Check your inbox.");
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Could not send password reset email",
-      );
-    }
-  }
-
   async function handleGoogleLogin() {
     setLoadingGoogle(true);
     setError("");
+    setNotice("");
 
     try {
       const provider = new GoogleAuthProvider();
 
       const credentials = await signInWithPopup(auth, provider);
 
-      const token = await credentials.user.getIdToken();
+      const tokenResult = await credentials.user.getIdTokenResult(true);
+      if (tokenResult.claims.requirePasswordReset === true) {
+        await redirectForMandatoryPasswordReset(
+          credentials.user.email ?? "",
+        );
+        return;
+      }
 
       try {
-        const response = await loginUser(token);
+        const response = await loginUser(tokenResult.token);
 
         // Registered user, save JWT for subsequent API requests
         const tokenWithRole = await credentials.user.getIdToken(true);
 
         sessionStorage.setItem("jwt_token", tokenWithRole);
-
-        console.log("User logged in successfully:", tokenWithRole);
-
         sessionStorage.setItem("name", response.user.name);
         sessionStorage.setItem("role", response.user.role);
         sessionStorage.setItem("user_id", response.user.id);
 
         void navigate(from, { replace: true });
       } catch (err) {
-        console.log("CAUGHT ERROR:", err);
+        if (
+          err instanceof AuthApiError &&
+          err.code === "PASSWORD_RESET_REQUIRED"
+        ) {
+          await redirectForMandatoryPasswordReset(
+            credentials.user.email ?? "",
+          );
+          return;
+        }
         if (err instanceof Error && err.message.includes("404")) {
           // Utente autenticato con Firebase, ma non registrato in PostgreSQL
           void navigate("/register", {
@@ -124,13 +148,14 @@ function Login() {
           });
           return;
         }
+        throw err;
       }
     } catch (err) {
       console.error("Google login error:", err);
 
       setError(err instanceof Error ? err.message : "Google login failed");
     } finally {
-      setLoading(false);
+      setLoadingGoogle(false);
     }
   }
 
@@ -185,9 +210,9 @@ function Login() {
                 {error}
               </p>
             )}
-            {resetNotice && (
+            {notice && (
               <p className="login-info" role="status">
-                {resetNotice}
+                {notice}
               </p>
             )}
 
@@ -199,19 +224,13 @@ function Login() {
               {loading ? "Logging in..." : "Login"}
             </button>
 
-            <button
-              type="button"
-              onClick={handleForgotPassword}
+            <Link
+              to="/forgot-password"
+              state={{ email: email.trim() }}
               className="back-link"
-              style={{
-                background: "none",
-                border: "none",
-                cursor: "pointer",
-                padding: 0,
-              }}
             >
               Forgot password?
-            </button>
+            </Link>
           </form>
 
           <button
