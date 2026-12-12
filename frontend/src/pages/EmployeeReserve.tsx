@@ -1,3 +1,26 @@
+import {
+  Alert,
+  Badge,
+  Box,
+  Button,
+  Checkbox,
+  Container,
+  Divider,
+  Fieldset,
+  Group,
+  NumberInput,
+  Paper,
+  PasswordInput,
+  Select,
+  SimpleGrid,
+  Stack,
+  Text,
+  Textarea,
+  TextInput,
+  Title,
+  UnstyledButton,
+} from "@mantine/core";
+import { useDisclosure } from "@mantine/hooks";
 import { useEffect, useState } from "react";
 import { createReservation } from "../api/reservationAPI";
 import { getAvailableSlots } from "../api/slotAPI";
@@ -25,9 +48,6 @@ import {
   formatTimeRange,
   isEmployeeBookable,
 } from "../utils/slotFormat";
-
-import { Group, PasswordInput, Stack } from "@mantine/core";
-import { useDisclosure } from "@mantine/hooks";
 
 const ALL_ALLERGENS = Object.values(AllergenValues);
 
@@ -302,368 +322,395 @@ function EmployeeReserve() {
     setBookingError("");
   }
 
-  const inputStyle: React.CSSProperties = {
-    background: "#fff",
-    color: "#23332c",
-    border: "1px solid #d9e0d6",
-    borderRadius: "5px",
-    padding: "10px 12px",
-    fontSize: "15px",
-    width: "100%",
-    boxSizing: "border-box",
-  };
-
-  const secondaryBtnStyle: React.CSSProperties = {
-    background: "#edf1e8",
-    color: "#253c31",
-    border: "1px solid #a9bea7",
-    borderRadius: "5px",
-    padding: "10px 16px",
-    fontSize: "14px",
-    fontWeight: 600,
-    cursor: "pointer",
-  };
-
   return (
-    <div className="book-table-page" style={{ colorScheme: "light" }}>
+    <Box
+      className="book-table-page"
+      style={{
+        colorScheme: "light",
+        minHeight: "100vh",
+        backgroundColor: "var(--mh-bg-page)",
+        color: "var(--mh-text-primary)",
+      }}
+    >
       <Navbar />
-      <main className="client-booking">
+      <Container size="md" py={56} px={20}>
         {bookingResult ? (
-          <section className="client-card client-card-confirmed">
-            <h1>Reservation confirmed</h1>
-            <p className="client-lead">
-              The reservation for{" "}
-              <strong>
-                {bookingResult.hiker.name} {bookingResult.hiker.surname}
-              </strong>{" "}
-              has been saved.
-            </p>
+          <Paper
+            withBorder
+            radius="md"
+            p={{ base: "lg", sm: 36 }}
+            maw={540}
+            mx="auto"
+            bg="var(--mh-bg-surface)"
+            style={{
+              borderColor: "var(--mh-border)",
+              boxShadow: "var(--mh-shadow-card)",
+            }}
+          >
+            <Stack gap="lg" ta="left">
+              <div>
+                <Title order={1} fz={32} c="var(--mh-text-heading)">
+                  Reservation confirmed
+                </Title>
+                <Text c="var(--mh-text-muted)" mt={6}>
+                  The reservation for{" "}
+                  <Text component="span" fw={700} c="var(--mh-text-primary)">
+                    {bookingResult.hiker.name} {bookingResult.hiker.surname}
+                  </Text>{" "}
+                  has been saved.
+                </Text>
+              </div>
 
-            <dl className="client-summary">
-              <div>
-                <dt>Hiker</dt>
-                <dd>
-                  {bookingResult.hiker.name} {bookingResult.hiker.surname}
-                </dd>
-              </div>
-              <div>
-                <dt>Date</dt>
-                <dd>{formatDay(bookingResult.slot.date)}</dd>
-              </div>
-              <div>
-                <dt>Time</dt>
-                <dd>{formatTimeRange(bookingResult.slot)}</dd>
-              </div>
-              <div>
-                <dt>Party</dt>
-                <dd>
-                  {bookingResult.partySize}{" "}
-                  {bookingResult.partySize === 1 ? "person" : "people"}
-                </dd>
-              </div>
-              <div>
-                <dt>Tables</dt>
-                <dd>
-                  {bookingResult.tables
-                    .map(
-                      (t) => `Table #${t.table_number} (${t.seats_assigned})`,
-                    )
-                    .join(", ")}
-                </dd>
-              </div>
-            </dl>
+              <Paper
+                p="md"
+                radius="md"
+                bg="var(--mh-bg-accent)"
+                style={{ border: "1px solid var(--mh-border-accent)" }}
+              >
+                <Stack gap="xs">
+                  <Group justify="space-between" gap="md">
+                    <Text c="var(--mh-text-muted)" size="sm">
+                      Hiker
+                    </Text>
+                    <Text fw={600} c="var(--mh-text-heading)" size="sm">
+                      {bookingResult.hiker.name} {bookingResult.hiker.surname}
+                    </Text>
+                  </Group>
+                  <Group justify="space-between" gap="md">
+                    <Text c="var(--mh-text-muted)" size="sm">
+                      Date
+                    </Text>
+                    <Text fw={600} c="var(--mh-text-heading)" size="sm">
+                      {formatDay(bookingResult.slot.date)}
+                    </Text>
+                  </Group>
+                  <Group justify="space-between" gap="md">
+                    <Text c="var(--mh-text-muted)" size="sm">
+                      Time
+                    </Text>
+                    <Text fw={600} c="var(--mh-text-heading)" size="sm">
+                      {formatTimeRange(bookingResult.slot)}
+                    </Text>
+                  </Group>
+                  <Group justify="space-between" gap="md">
+                    <Text c="var(--mh-text-muted)" size="sm">
+                      Party
+                    </Text>
+                    <Text fw={600} c="var(--mh-text-heading)" size="sm">
+                      {bookingResult.partySize}{" "}
+                      {bookingResult.partySize === 1 ? "person" : "people"}
+                    </Text>
+                  </Group>
+                  <Group justify="space-between" gap="md">
+                    <Text c="var(--mh-text-muted)" size="sm">
+                      Tables
+                    </Text>
+                    <Text fw={600} c="var(--mh-text-heading)" size="sm">
+                      {bookingResult.tables
+                        .map(
+                          (t) =>
+                            `Table #${t.table_number} (${t.seats_assigned})`,
+                        )
+                        .join(", ")}
+                    </Text>
+                  </Group>
+                </Stack>
+              </Paper>
 
-            <button
-              type="button"
-              className="client-button"
-              onClick={startNewBooking}
-            >
-              Make another reservation
-            </button>
-          </section>
+              <Button size="lg" fullWidth onClick={startNewBooking}>
+                Make another reservation
+              </Button>
+            </Stack>
+          </Paper>
         ) : (
-          <form className="client-card" onSubmit={handleReserve} noValidate>
-            <h1>Reserve for an hiker</h1>
-            <p className="client-lead">
-              Search an existing hiker or create a temporary/full profile, then
-              book any upcoming meal slot before it starts.
-            </p>
+          <Paper
+            component="form"
+            onSubmit={handleReserve}
+            noValidate
+            withBorder
+            radius="md"
+            p={{ base: "lg", sm: 40 }}
+            bg="var(--mh-bg-surface)"
+            style={{
+              borderColor: "var(--mh-border)",
+              boxShadow: "var(--mh-shadow-card)",
+              textAlign: "left",
+            }}
+          >
+            <Stack gap="lg">
+              <div>
+                <Title order={1} fz={32} c="var(--mh-text-heading)">
+                  Reserve for an hiker
+                </Title>
+                <Text c="var(--mh-text-muted)" mt={4}>
+                  Search an existing hiker or create a temporary/full profile,
+                  then book any upcoming meal slot before it starts.
+                </Text>
+              </div>
 
-            {/* STEP 1: Hiker selection / creation */}
-            <div
-              style={{
-                borderBottom: "1px solid #e8e9df",
-                paddingBottom: "20px",
-                marginBottom: "20px",
-              }}
-            >
-              <div className="client-field" style={{ marginBottom: "12px" }}>
-                <span>1. Find or create hiker</span>
-                <div style={{ display: "flex", gap: "10px" }}>
-                  <input
-                    type="text"
+              {/* STEP 1: Hiker selection / creation */}
+              <Stack gap="sm">
+                <Text fw={600} size="sm" c="var(--mh-text-label)">
+                  1. Find or create hiker
+                </Text>
+
+                <Group align="flex-end" gap="sm" wrap="nowrap">
+                  <TextInput
                     placeholder="Search by name, email, or phone..."
                     value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
+                    onChange={(e) => setSearchQuery(e.currentTarget.value)}
                     onKeyDown={(e) => {
                       if (e.key === "Enter") {
                         e.preventDefault();
                         void handleSearch();
                       }
                     }}
-                    style={inputStyle}
+                    style={{ flex: 1 }}
                   />
-                  <button
+                  <Button
                     type="button"
-                    className="client-button"
-                    style={{ width: "auto", padding: "0 20px", margin: 0 }}
-                    disabled={searching}
+                    loading={searching}
                     onClick={() => void handleSearch()}
                   >
-                    {searching ? "Searching…" : "Search"}
-                  </button>
-                </div>
-              </div>
+                    Search
+                  </Button>
+                </Group>
 
-              {searchError && (
-                // <p className="client-error" role="warning">
-                <p>{searchError}</p>
-              )}
+                {searchError && (
+                  <Alert color="gray" variant="light" py="xs">
+                    {searchError}
+                  </Alert>
+                )}
 
-              {searchResults.length > 0 && (
-                <div
-                  style={{
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: "6px",
-                    marginBottom: "12px",
-                  }}
-                >
-                  {searchResults.map((hiker) => {
-                    const temp = isTemporaryHiker(hiker);
-                    const isSelected = selectedHiker?.id === hiker.id;
-                    return (
-                      <button
-                        key={hiker.id}
-                        type="button"
-                        onClick={() => {
-                          setSelectedHiker(hiker);
-                          setGeneratedPassword("");
-                        }}
-                        style={{
-                          textAlign: "left",
-                          padding: "10px 12px",
-                          borderRadius: "5px",
-                          cursor: "pointer",
-                          border: isSelected
-                            ? "2px solid #315440"
-                            : "1px solid #d9e0d6",
-                          background: isSelected ? "#edf1e8" : "#fff",
-                          color: "#23332c",
-                        }}
-                      >
-                        <strong>
-                          {hiker.name} {hiker.surname}
-                        </strong>{" "}
-                        {temp ? "(Temporary)" : `- ${hiker.email}`}{" "}
-                        {hiker.mobile_number ? `- ${hiker.mobile_number}` : ""}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
+                {searchResults.length > 0 && (
+                  <Stack gap={6}>
+                    {searchResults.map((hiker) => {
+                      const temp = isTemporaryHiker(hiker);
+                      const isSelected = selectedHiker?.id === hiker.id;
+                      return (
+                        <UnstyledButton
+                          key={hiker.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedHiker(hiker);
+                            setGeneratedPassword("");
+                          }}
+                          style={{
+                            width: "100%",
+                            padding: "10px 12px",
+                            borderRadius: "var(--mantine-radius-sm)",
+                            border: isSelected
+                              ? "2px solid var(--mh-brand)"
+                              : "1px solid var(--mh-border-input)",
+                            backgroundColor: isSelected
+                              ? "var(--mh-bg-accent)"
+                              : "var(--mh-bg-surface)",
+                            color: "var(--mh-text-primary)",
+                          }}
+                        >
+                          <Group justify="space-between" gap="xs" wrap="wrap">
+                            <Group gap="xs">
+                              <Text fw={700} size="sm">
+                                {hiker.name} {hiker.surname}
+                              </Text>
+                              {!temp && (
+                                <Text size="sm" c="var(--mh-text-muted)">
+                                  {hiker.email}
+                                </Text>
+                              )}
+                              {hiker.mobile_number && (
+                                <Text size="sm" c="var(--mh-text-muted)">
+                                  {hiker.mobile_number}
+                                </Text>
+                              )}
+                            </Group>
+                            {temp && (
+                              <Badge variant="light" color="forest" size="sm">
+                                Temporary
+                              </Badge>
+                            )}
+                          </Group>
+                        </UnstyledButton>
+                      );
+                    })}
+                  </Stack>
+                )}
 
-              <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
-                <button
-                  type="button"
-                  style={secondaryBtnStyle}
-                  onClick={() => {
-                    setCreateMode(
-                      createMode === "temporary" ? "none" : "temporary",
-                    );
-                    setHikerCreateError("");
-                  }}
-                >
-                  + Quick temporary hiker
-                </button>
-                <button
-                  type="button"
-                  style={secondaryBtnStyle}
-                  onClick={() => {
-                    setCreateMode(createMode === "full" ? "none" : "full");
-                    setHikerCreateError("");
-                  }}
-                >
-                  + Create full hiker account
-                </button>
-              </div>
-
-              {createMode !== "none" && (
-                <div
-                  style={{
-                    marginTop: "14px",
-                    padding: "16px",
-                    background: "#f7f6f1",
-                    border: "1px solid #e8e9df",
-                    borderRadius: "6px",
-                    display: "grid",
-                    gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-                    gap: "12px",
-                  }}
-                >
-                  <label className="client-field">
-                    <span>Name *</span>
-                    <input
-                      type="text"
-                      value={newName}
-                      onChange={(e) => setNewName(e.target.value)}
-                      style={inputStyle}
-                    />
-                  </label>
-
-                  {createMode === "full" && (
-                    <>
-                      <label className="client-field">
-                        <span>Surname *</span>
-                        <input
-                          type="text"
-                          value={newSurname}
-                          onChange={(e) => setNewSurname(e.target.value)}
-                          style={inputStyle}
-                        />
-                      </label>
-                      <label className="client-field">
-                        <span>Email *</span>
-                        <input
-                          type="email"
-                          value={newEmail}
-                          onChange={(e) => setNewEmail(e.target.value)}
-                          style={inputStyle}
-                        />
-                      </label>
-                    </>
-                  )}
-
-                  <label className="client-field">
-                    <span>
-                      Phone {createMode === "full" ? "*" : "(optional)"}
-                    </span>
-                    <input
-                      type="tel"
-                      value={newPhone}
-                      onChange={(e) => setNewPhone(e.target.value)}
-                      style={inputStyle}
-                    />
-                  </label>
-
-                  {createMode === "full" && (
-                    <>
-                      <label className="client-field">
-                        <span>Notes (optional)</span>
-                        <input
-                          type="text"
-                          value={newNotes}
-                          onChange={(e) => setNewNotes(e.target.value)}
-                          style={inputStyle}
-                        />
-                      </label>
-                      <label className="client-field">
-                        <span>Emergency contact (optional)</span>
-                        <input
-                          type="text"
-                          value={newEmergency}
-                          onChange={(e) => setNewEmergency(e.target.value)}
-                          style={inputStyle}
-                        />
-                      </label>
-                    </>
-                  )}
-
-                  {hikerCreateError && (
-                    <p
-                      className="client-error"
-                      role="alert"
-                      style={{ gridColumn: "1 / -1", margin: 0 }}
-                    >
-                      {hikerCreateError}
-                    </p>
-                  )}
-
-                  <div
-                    style={{
-                      gridColumn: "1 / -1",
-                      display: "flex",
-                      gap: "10px",
-                      marginTop: "4px",
+                <Group gap="sm" wrap="wrap">
+                  <Button
+                    type="button"
+                    variant="light"
+                    onClick={() => {
+                      setCreateMode(
+                        createMode === "temporary" ? "none" : "temporary",
+                      );
+                      setHikerCreateError("");
                     }}
                   >
-                    <button
-                      type="button"
-                      className="client-button"
-                      style={{ width: "auto", padding: "0 20px", margin: 0 }}
-                      disabled={creatingHiker}
-                      onClick={() => void handleCreateHiker()}
-                    >
-                      {creatingHiker
-                        ? "Creating…"
-                        : createMode === "temporary"
-                          ? "Save temporary hiker"
-                          : "Create full account"}
-                    </button>
-                    <button
-                      type="button"
-                      style={secondaryBtnStyle}
-                      onClick={() => setCreateMode("none")}
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </div>
-              )}
+                    + Quick temporary hiker
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="light"
+                    onClick={() => {
+                      setCreateMode(createMode === "full" ? "none" : "full");
+                      setHikerCreateError("");
+                    }}
+                  >
+                    + Create full hiker account
+                  </Button>
+                </Group>
 
-              {selectedHiker && (
-                <Stack
-                  gap="xs"
-                  style={{
-                    marginTop: "12px",
-                    padding: "12px 14px",
-                    background: "#edf1e8",
-                    border: "1px solid #a9bea7",
-                    borderRadius: "6px",
-                    color: "#253c31",
-                  }}
-                >
-                  <div>
-                    <strong>Selected hiker:</strong> {selectedHiker.name}{" "}
-                    {selectedHiker.surname}{" "}
-                    {isTemporaryHiker(selectedHiker)
-                      ? "(Temporary profile)"
-                      : `(${selectedHiker.email})`}
-                  </div>
-                  {generatedPassword && (
-                    <Group align="center" gap="sm" wrap="wrap">
-                      <span style={{ fontWeight: 600 }}>
-                        Generated password:
-                      </span>
-                      <PasswordInput
-                        aria-label="Generated password"
-                        value={generatedPassword}
-                        readOnly
-                        visible={visible}
-                        onVisibilityChange={toggle}
-                        style={{ flex: 1, minWidth: "200px" }}
-                      />
-                    </Group>
-                  )}
-                </Stack>
-              )}
-            </div>
+                {createMode !== "none" && (
+                  <Paper
+                    withBorder
+                    p="md"
+                    radius="sm"
+                    bg="var(--mh-bg-page)"
+                    style={{ borderColor: "var(--mh-border)" }}
+                  >
+                    <Stack gap="sm">
+                      <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+                        <TextInput
+                          label="Name"
+                          withAsterisk
+                          value={newName}
+                          onChange={(e) => setNewName(e.currentTarget.value)}
+                        />
 
-            {/* STEP 2: Calendar + Slot + Party details */}
-            <div className="booking-grid">
-              <div className="booking-calendar-col">
-                <div className="client-field">
-                  <span>2. Date</span>
+                        {createMode === "full" && (
+                          <>
+                            <TextInput
+                              label="Surname"
+                              withAsterisk
+                              value={newSurname}
+                              onChange={(e) =>
+                                setNewSurname(e.currentTarget.value)
+                              }
+                            />
+                            <TextInput
+                              label="Email"
+                              type="email"
+                              withAsterisk
+                              value={newEmail}
+                              onChange={(e) =>
+                                setNewEmail(e.currentTarget.value)
+                              }
+                            />
+                          </>
+                        )}
+
+                        <TextInput
+                          label={
+                            createMode === "full" ? "Phone" : "Phone (optional)"
+                          }
+                          type="tel"
+                          withAsterisk={createMode === "full"}
+                          value={newPhone}
+                          onChange={(e) => setNewPhone(e.currentTarget.value)}
+                        />
+
+                        {createMode === "full" && (
+                          <>
+                            <TextInput
+                              label="Notes (optional)"
+                              value={newNotes}
+                              onChange={(e) =>
+                                setNewNotes(e.currentTarget.value)
+                              }
+                            />
+                            <TextInput
+                              label="Emergency contact (optional)"
+                              value={newEmergency}
+                              onChange={(e) =>
+                                setNewEmergency(e.currentTarget.value)
+                              }
+                            />
+                          </>
+                        )}
+                      </SimpleGrid>
+
+                      {hikerCreateError && (
+                        <Alert color="red" variant="light" role="alert">
+                          {hikerCreateError}
+                        </Alert>
+                      )}
+
+                      <Group gap="sm">
+                        <Button
+                          type="button"
+                          loading={creatingHiker}
+                          onClick={() => void handleCreateHiker()}
+                        >
+                          {createMode === "temporary"
+                            ? "Save temporary hiker"
+                            : "Create full account"}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="default"
+                          onClick={() => setCreateMode("none")}
+                        >
+                          Cancel
+                        </Button>
+                      </Group>
+                    </Stack>
+                  </Paper>
+                )}
+
+                {selectedHiker && (
+                  <Paper
+                    withBorder
+                    p="sm"
+                    radius="sm"
+                    bg="var(--mh-bg-accent)"
+                    style={{
+                      borderColor: "var(--mh-border-accent)",
+                      color: "var(--mh-text-heading)",
+                    }}
+                  >
+                    <Stack gap="xs">
+                      <Text size="sm">
+                        <Text component="span" fw={700}>
+                          Selected hiker:
+                        </Text>{" "}
+                        {selectedHiker.name} {selectedHiker.surname}{" "}
+                        {isTemporaryHiker(selectedHiker)
+                          ? "(Temporary profile)"
+                          : `(${selectedHiker.email})`}
+                      </Text>
+                      {generatedPassword && (
+                        <Group align="center" gap="sm" wrap="wrap">
+                          <Text size="sm" fw={600}>
+                            Generated password:
+                          </Text>
+                          <PasswordInput
+                            aria-label="Generated password"
+                            value={generatedPassword}
+                            readOnly
+                            visible={visible}
+                            onVisibilityChange={toggle}
+                            style={{ flex: 1, minWidth: 200 }}
+                          />
+                        </Group>
+                      )}
+                    </Stack>
+                  </Paper>
+                )}
+              </Stack>
+
+              <Divider color="var(--mh-border)" />
+
+              {/* STEP 2: Calendar + Slot + Party details */}
+              <SimpleGrid
+                cols={{ base: 1, md: 2 }}
+                spacing="xl"
+                style={{ alignItems: "start" }}
+              >
+                <Stack gap="xs">
+                  <Text fw={600} size="sm" c="var(--mh-text-label)">
+                    2. Date
+                  </Text>
                   <BookingCalendar
                     availableDays={availableDays}
                     selected={selectedDay}
@@ -673,178 +720,190 @@ function EmployeeReserve() {
                       setBookingError("");
                     }}
                   />
-                  <small className="client-hint">
+                  <Text size="xs" c="var(--mh-text-muted)">
                     {loadingSlots
                       ? "Loading available dates…"
                       : selectedDay
                         ? formatDay(selectedDay)
                         : "Choose one of the highlighted dates."}
-                  </small>
-                </div>
-              </div>
+                  </Text>
+                </Stack>
 
-              <div className="booking-details-col">
-                <label className="client-field">
-                  <span>Time</span>
-                  <select
-                    value={selectedSlotId}
-                    onChange={(e) => {
-                      setSelectedSlotId(e.target.value);
+                <Stack gap="md">
+                  <Select
+                    label="Time"
+                    withAsterisk
+                    placeholder={
+                      selectedDay ? "Choose a time" : "Choose a date first"
+                    }
+                    value={selectedSlotId || null}
+                    onChange={(value) => {
+                      setSelectedSlotId(value ?? "");
                       setBookingError("");
                     }}
                     disabled={!selectedDay}
-                    required
-                    style={inputStyle}
-                  >
-                    <option value="">
-                      {selectedDay ? "Choose a time" : "Choose a date first"}
-                    </option>
-                    {daySlots.map((s) => (
-                      <option key={s.meal_slot_id} value={s.meal_slot_id}>
-                        {formatTimeRange(s)} ({s.available_seats} seats left)
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                    data={daySlots.map((s) => ({
+                      value: s.meal_slot_id,
+                      label: `${formatTimeRange(s)} (${s.available_seats} seats left)`,
+                    }))}
+                  />
 
-                <label className="client-field">
-                  <span>Number of people</span>
-                  <input
-                    type="number"
+                  <NumberInput
+                    label="Number of people"
+                    withAsterisk
                     min={1}
                     max={selectedSlot?.available_seats}
-                    value={partySize}
-                    onChange={(e) => {
-                      setPartySize(e.target.value);
+                    allowDecimal={false}
+                    value={partySize === "" ? "" : Number(partySize)}
+                    onChange={(val) => {
+                      setPartySize(val === "" ? "" : String(val));
                       setBookingError("");
                     }}
-                    required
-                    style={inputStyle}
                   />
-                </label>
 
-                <section className="party-requirements">
-                  <div className="party-requirements-heading">
-                    <div>
-                      <h2>Dietary requirements (optional)</h2>
-                      <p>Add allergies or food preferences for guests.</p>
-                    </div>
-                    <button
-                      type="button"
-                      className="requirement-add"
-                      onClick={addRequirement}
-                    >
-                      + Add group
-                    </button>
-                  </div>
-
-                  {requirements.map((req, index) => (
-                    <div key={req.id} className="party-requirement">
-                      <div className="party-requirement-header">
-                        <strong>Requirement {index + 1}</strong>
-                        <button
-                          type="button"
-                          className="requirement-remove"
-                          onClick={() => removeRequirement(req.id)}
-                        >
-                          Remove
-                        </button>
+                  <Stack gap="sm">
+                    <Group justify="space-between" align="flex-start" gap="sm">
+                      <div>
+                        <Title order={2} fz={17} c="var(--mh-text-heading)">
+                          Dietary requirements (optional)
+                        </Title>
+                        <Text size="xs" c="var(--mh-text-muted)">
+                          Add allergies or food preferences for guests.
+                        </Text>
                       </div>
+                      <Button
+                        type="button"
+                        variant="light"
+                        size="xs"
+                        onClick={addRequirement}
+                      >
+                        + Add group
+                      </Button>
+                    </Group>
 
-                      <label className="requirement-count">
-                        <span>People</span>
-                        <input
-                          type="number"
-                          min={1}
-                          value={req.peopleCount}
-                          onChange={(e) =>
-                            updateRequirement(req.id, {
-                              peopleCount: e.target.value,
-                            })
-                          }
-                        />
-                      </label>
+                    {requirements.map((req, index) => (
+                      <Paper
+                        key={req.id}
+                        withBorder
+                        p="sm"
+                        radius="md"
+                        bg="var(--mh-bg-subtle)"
+                        style={{ borderColor: "var(--mh-border-subtle)" }}
+                      >
+                        <Stack gap="xs">
+                          <Group justify="space-between" align="center">
+                            <Text
+                              fw={700}
+                              size="sm"
+                              c="var(--mh-text-heading)"
+                            >
+                              Requirement {index + 1}
+                            </Text>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              color="red"
+                              size="compact-xs"
+                              onClick={() => removeRequirement(req.id)}
+                            >
+                              Remove
+                            </Button>
+                          </Group>
 
-                      <label className="requirement-allergy">
-                        <input
-                          type="checkbox"
-                          checked={req.hasAllergies}
-                          onChange={(e) =>
-                            updateRequirement(req.id, {
-                              hasAllergies: e.target.checked,
-                              allergens: e.target.checked ? req.allergens : [],
-                            })
-                          }
-                        />
-                        <span>Important allergy — special care needed</span>
-                      </label>
+                          <NumberInput
+                            label="People"
+                            min={1}
+                            allowDecimal={false}
+                            value={
+                              req.peopleCount === ""
+                                ? ""
+                                : Number(req.peopleCount)
+                            }
+                            onChange={(val) =>
+                              updateRequirement(req.id, {
+                                peopleCount: val === "" ? "" : String(val),
+                              })
+                            }
+                          />
 
-                      {req.hasAllergies && (
-                        <fieldset className="requirement-allergens-fieldset">
-                          <legend>Select allergens</legend>
-                          <div className="requirement-allergens-grid">
-                            {ALL_ALLERGENS.map((a) => (
-                              <label
-                                key={a}
-                                className="requirement-allergen-option"
+                          <Checkbox
+                            label="Important allergy - special care needed"
+                            checked={req.hasAllergies}
+                            onChange={(e) =>
+                              updateRequirement(req.id, {
+                                hasAllergies: e.currentTarget.checked,
+                                allergens: e.currentTarget.checked
+                                  ? req.allergens
+                                  : [],
+                              })
+                            }
+                          />
+
+                          {req.hasAllergies && (
+                            <Fieldset
+                              legend="Select allergens"
+                              p="xs"
+                              bg="var(--mh-bg-surface)"
+                              style={{ borderColor: "var(--mh-border-input)" }}
+                            >
+                              <SimpleGrid
+                                cols={{ base: 1, xs: 2 }}
+                                spacing="xs"
                               >
-                                <input
-                                  type="checkbox"
-                                  checked={req.allergens.includes(a)}
-                                  onChange={() => toggleAllergen(req.id, a)}
-                                />
-                                <span>{ALLERGEN_LABELS[a]}</span>
-                              </label>
-                            ))}
-                          </div>
-                        </fieldset>
-                      )}
+                                {ALL_ALLERGENS.map((a) => (
+                                  <Checkbox
+                                    key={a}
+                                    size="xs"
+                                    label={ALLERGEN_LABELS[a]}
+                                    checked={req.allergens.includes(a)}
+                                    onChange={() => toggleAllergen(req.id, a)}
+                                  />
+                                ))}
+                              </SimpleGrid>
+                            </Fieldset>
+                          )}
 
-                      <label className="requirement-details">
-                        <span>
-                          {req.hasAllergies
-                            ? "Additional notes (optional)"
-                            : "Details"}
-                        </span>
-                        <textarea
-                          rows={3}
-                          maxLength={500}
-                          placeholder={
-                            req.hasAllergies
-                              ? "e.g. severe reaction, cross-contamination note"
-                              : "e.g. vegetarian, vegan, no pork"
-                          }
-                          value={req.description}
-                          onChange={(e) =>
-                            updateRequirement(req.id, {
-                              description: e.target.value,
-                            })
-                          }
-                        />
-                      </label>
-                    </div>
-                  ))}
-                </section>
+                          <Textarea
+                            label={
+                              req.hasAllergies
+                                ? "Additional notes (optional)"
+                                : "Details"
+                            }
+                            rows={3}
+                            maxLength={500}
+                            placeholder={
+                              req.hasAllergies
+                                ? "e.g. severe reaction, cross-contamination note"
+                                : "e.g. vegetarian, vegan, no pork"
+                            }
+                            value={req.description}
+                            onChange={(e) =>
+                              updateRequirement(req.id, {
+                                description: e.currentTarget.value,
+                              })
+                            }
+                          />
+                        </Stack>
+                      </Paper>
+                    ))}
+                  </Stack>
 
-                {bookingError && (
-                  <p className="client-error" role="alert">
-                    {bookingError}
-                  </p>
-                )}
+                  {bookingError && (
+                    <Alert color="red" variant="light" role="alert">
+                      {bookingError}
+                    </Alert>
+                  )}
 
-                <button
-                  type="submit"
-                  className="client-button"
-                  disabled={submitting}
-                >
-                  {submitting ? "Booking…" : "Confirm reservation"}
-                </button>
-              </div>
-            </div>
-          </form>
+                  <Button type="submit" size="lg" fullWidth loading={submitting}>
+                    Confirm reservation
+                  </Button>
+                </Stack>
+              </SimpleGrid>
+            </Stack>
+          </Paper>
         )}
-      </main>
-    </div>
+      </Container>
+    </Box>
   );
 }
 
