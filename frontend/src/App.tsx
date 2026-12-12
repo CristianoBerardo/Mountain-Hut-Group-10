@@ -1,27 +1,26 @@
-import './App.css'
+import "./App.css";
 
 // Configure the Router
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Route, Routes } from "react-router-dom";
 
-import ProtectedRoute from './components/ProtectedRoute'
-import CheckAvailability from './pages/CheckAvailability'
-import BookTable from './pages/BookTable'
-import Home from './pages/Home'
-import Login from './pages/Login'
-import ManageSlots from './pages/ManageSlots'
-import ManageReservations from './pages/ManageReservations'
-import Register from './pages/Register'
+import ProtectedRoute from "./components/ProtectedRoute";
+import BookTable from "./pages/BookTable";
+import CheckAvailability from "./pages/CheckAvailability";
+import EmployeeReserve from "./pages/EmployeeReserve";
+import ForgotPassword from "./pages/ForgotPassword";
+import Home from "./pages/Home";
+import Login from "./pages/Login";
+import ManageReservations from "./pages/ManageReservations";
+import ManageSlots from "./pages/ManageSlots";
+import Register from "./pages/Register";
+import ResetPassword from "./pages/ResetPassword";
 import {
   BOOK_TABLE_ROLES,
-  EMPLOYEE_RESERVATION_ROLES,
   MANAGE_SLOTS_ROLES,
+  STAFF_RESERVATION_ROLES,
 } from "./utils/roles";
-import EmployeeReserve from './pages/EmployeeReserve';
-import ForgotPassword from './pages/ForgotPassword';
-import ResetPassword from './pages/ResetPassword';
 
 function App() {
-
   return (
     <BrowserRouter>
       <Routes>
@@ -61,7 +60,7 @@ function App() {
         <Route
           path="/employee/reserve"
           element={
-            <ProtectedRoute allowedRoles={EMPLOYEE_RESERVATION_ROLES}>
+            <ProtectedRoute allowedRoles={STAFF_RESERVATION_ROLES}>
               <EmployeeReserve />
             </ProtectedRoute>
           }
@@ -71,4 +70,4 @@ function App() {
   );
 }
 
-export default App
+export default App;
