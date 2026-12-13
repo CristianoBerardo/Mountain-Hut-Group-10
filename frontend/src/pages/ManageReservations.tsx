@@ -502,7 +502,11 @@ function ManageReservations() {
             );
 
             return (
-              <article className="reservation-card" key={reservation.id}>
+              <article
+                className="reservation-card"
+                data-status={reservation.status}
+                key={reservation.id}
+              >
                 <div className="reservation-card-heading">
                   <div className="reservation-date-time">
                     <h2>{formatReservationDate(reservation.starts_at)}</h2>
@@ -515,39 +519,6 @@ function ManageReservations() {
                     >
                       {reservation.status}
                     </span>
-                  </div>
-                  <div className="reservation-actions">
-                    {!isEditing &&
-                      (editable ? (
-                        <button
-                          type="button"
-                          className="reservation-edit-button"
-                          onClick={() => startEditing(reservation)}
-                        >
-                          Edit reservation
-                        </button>
-                      ) : (
-                        <p className="reservations-field-hint reservation-edit-unavailable reservation-header-action">
-                          {reservation.status !== "CONFIRMED"
-                            ? "This reservation can no longer be changed."
-                            : `Changes close ${MODIFICATION_NOTICE_HOURS} hours before the meal.`}
-                        </p>
-                      ))}
-                    {cancellable && (
-                      <button
-                        type="button"
-                        className="reservation-cancel-button"
-                        aria-label="Cancel reservation"
-                        title="Cancel reservation"
-                        onClick={() =>
-                          void handleCancelReservation(reservation.id)
-                        }
-                        disabled={cancellingId !== null}
-                        aria-busy={cancellingId === reservation.id}
-                      >
-                        <Trash2 size={18} aria-hidden="true" />
-                      </button>
-                    )}
                   </div>
                 </div>
 
@@ -576,6 +547,40 @@ function ManageReservations() {
                     <dd>{reservation.preferences || "None"}</dd>
                   </div>
                 </dl>
+
+                <div className="reservation-actions">
+                  {!isEditing &&
+                    (editable ? (
+                      <button
+                        type="button"
+                        className="reservation-edit-button"
+                        onClick={() => startEditing(reservation)}
+                      >
+                        Edit reservation
+                      </button>
+                    ) : (
+                      <p className="reservations-field-hint reservation-edit-unavailable reservation-header-action">
+                        {reservation.status !== "CONFIRMED"
+                          ? "This reservation can no longer be changed."
+                          : `Changes close ${MODIFICATION_NOTICE_HOURS} hours before the meal.`}
+                      </p>
+                    ))}
+                  {cancellable && (
+                    <button
+                      type="button"
+                      className="reservation-cancel-button"
+                      aria-label="Cancel reservation"
+                      title="Cancel reservation"
+                      onClick={() =>
+                        void handleCancelReservation(reservation.id)
+                      }
+                      disabled={cancellingId !== null}
+                      aria-busy={cancellingId === reservation.id}
+                    >
+                      <Trash2 size={18} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
 
                 {isEditing && draft ? (
                   <dialog
