@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
+import { Trash2 } from "lucide-react";
 import {
+  cancelReservation,
   getReservationsByHiker,
   updateReservation,
 } from "../api/reservationAPI";
@@ -67,6 +69,13 @@ function isModifiable(reservation: ReservationDTO): boolean {
   return (
     reservation.status === "CONFIRMED" &&
     Date.parse(reservation.starts_at) - Date.now() >= MODIFICATION_WINDOW_MS
+  );
+}
+// no constraints required, we only check that the reservation is confirmed and that the start time is in the future
+function isCancellable(reservation: ReservationDTO): boolean {
+  return (
+    reservation.status === "CONFIRMED" &&
+    Date.parse(reservation.starts_at) - Date.now() >= 0
   );
 }
 
@@ -152,6 +161,8 @@ function ManageReservations() {
   const [formError, setFormError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [saving, setSaving] = useState(false);
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const [cancelError, setCancelError] = useState("");
   const editDialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -397,6 +408,34 @@ function ManageReservations() {
     ...new Set(selectableSlots.map((slot) => slot.date)),
   ];
 
+  async function handleCancelReservation(reservationId: string) {
+    setCancellingId(reservationId);
+    setCancelError("");
+
+    try {
+      const result = await cancelReservation(reservationId);
+      // state update to reflect the cancellation without needing to reload the reservations
+      setReservations((current) =>
+        current.map((reservation) =>
+          reservation.id === reservationId
+            ? { ...reservation, status: "CANCELLED" }
+            : reservation,
+        ),
+      );
+      setSuccessMessage(
+        result.message || "Reservation cancelled successfully.",
+      );
+    } catch (error) {
+      setCancelError(
+        error instanceof Error
+          ? error.message
+          : "Your reservation could not be cancelled. Please try again.",
+      );
+    } finally {
+      setCancellingId(null);
+    }
+  }
+
   return (
     <div className="reservations-page">
       <Navbar />
@@ -415,6 +454,11 @@ function ManageReservations() {
             {successMessage}
           </p>
         )}
+        {cancelError && (
+          <p className="client-error" role="alert">
+            {cancelError}
+          </p>
+        )}
         {loading && <p className="reservations-empty">Loading reservations…</p>}
         {!loading && !loadError && visibleReservations.length === 0 && (
           <p className="reservations-empty">
@@ -425,6 +469,7 @@ function ManageReservations() {
         <div className="reservations-list">
           {visibleReservations.map((reservation) => {
             const editable = isModifiable(reservation);
+            const cancellable = isCancellable(reservation);
             const isEditing = editingId === reservation.id;
             const hasChanges =
               isEditing &&
@@ -443,23 +488,45 @@ function ManageReservations() {
                       {formatReservationTime(reservation.starts_at)} –{" "}
                       {formatReservationTime(reservation.ends_at)}
                     </p>
+                    <span
+                      className={`reservation-status reservation-status--${reservation.status.toLowerCase()}`}
+                    >
+                      {reservation.status}
+                    </span>
                   </div>
-                  {!isEditing &&
-                    (editable ? (
+                  <div className="reservation-actions">
+                    {!isEditing &&
+                      (editable ? (
+                        <button
+                          type="button"
+                          className="reservation-edit-button"
+                          onClick={() => startEditing(reservation)}
+                        >
+                          Edit reservation
+                        </button>
+                      ) : (
+                        <p className="reservations-field-hint reservation-edit-unavailable reservation-header-action">
+                          {reservation.status !== "CONFIRMED"
+                            ? "This reservation can no longer be changed."
+                            : `Changes close ${MODIFICATION_NOTICE_HOURS} hours before the meal.`}
+                        </p>
+                      ))}
+                    {cancellable && (
                       <button
                         type="button"
-                        className="reservation-edit-button reservation-header-action"
-                        onClick={() => startEditing(reservation)}
+                        className="reservation-cancel-button"
+                        aria-label="Cancel reservation"
+                        title="Cancel reservation"
+                        onClick={() =>
+                          void handleCancelReservation(reservation.id)
+                        }
+                        disabled={cancellingId !== null}
+                        aria-busy={cancellingId === reservation.id}
                       >
-                        Edit reservation
+                        <Trash2 size={18} aria-hidden="true" />
                       </button>
-                    ) : (
-                      <p className="reservations-field-hint reservation-edit-unavailable reservation-header-action">
-                        {reservation.status !== "CONFIRMED"
-                          ? "This reservation can no longer be changed."
-                          : `Changes close ${MODIFICATION_NOTICE_HOURS} hours before the meal.`}
-                      </p>
-                    ))}
+                    )}
+                  </div>
                 </div>
 
                 <dl className="reservation-summary">

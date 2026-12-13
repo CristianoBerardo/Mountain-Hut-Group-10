@@ -56,6 +56,7 @@
 }
 
 .reservation-card {
+  text-align: left;
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -68,9 +69,17 @@
 
 .reservation-card-heading {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 20px;
+}
+
+.reservation-actions {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 10px;
 }
 
 .reservation-card-heading h2,
@@ -79,10 +88,8 @@
 }
 
 .reservation-date-time {
-  padding: 14px 16px;
-  background: #edf1e8;
-  border: 1px solid #d9e0d6;
-  border-radius: 6px;
+  flex: 1 1 260px;
+  min-width: 0;
 }
 
 .reservation-card-heading h2 {
@@ -107,10 +114,16 @@
 }
 
 .reservation-summary {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
+  display: grid;
+  grid-template-columns: minmax(0, 0.7fr) minmax(0, 1fr) minmax(0, 1.3fr);
+  gap: 24px;
   margin: 0;
+  padding-top: 20px;
+  border-top: 1px solid #e8e9df;
+}
+
+.reservation-summary > div {
+  min-width: 0;
 }
 
 .reservation-summary dt {
@@ -126,8 +139,12 @@
   overflow-wrap: anywhere;
 }
 
-.reservation-edit-button {
-  align-self: flex-start;
+.reservation-edit-button,
+.reservation-cancel-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
   min-height: 44px;
   padding: 0 16px;
   color: #315440;
@@ -137,6 +154,7 @@
   font-family: inherit;
   font-size: 15px;
   font-weight: 600;
+  line-height: 1.2;
   cursor: pointer;
   transition:
     color 0.2s,
@@ -158,6 +176,30 @@
 
 .reservation-edit-button:focus-visible {
   outline: 3px solid #a9bea7;
+  outline-offset: 3px;
+}
+
+.reservation-cancel-button {
+  width: 44px;
+  padding: 0;
+  color: #fff;
+  background: #b93838;
+  border-color: #b93838;
+}
+
+.reservation-cancel-button:hover,
+.reservation-cancel-button:focus-visible {
+  background: #9f2d2d;
+  border-color: #9f2d2d;
+}
+
+.reservation-cancel-button:active {
+  background: #872626;
+  border-color: #872626;
+}
+
+.reservation-cancel-button:focus-visible {
+  outline: 3px solid #fca5a5;
   outline-offset: 3px;
 }
 
@@ -433,7 +475,26 @@
 
   .reservation-card-heading {
     flex-direction: column;
-    align-items: flex-start;
+    align-items: stretch;
+    gap: 16px;
+  }
+
+  .reservation-date-time {
+    flex: initial;
+  }
+
+  .reservation-actions {
+    width: 100%;
+  }
+
+  .reservation-actions .reservation-edit-button {
+    flex: 1;
+  }
+
+  .reservation-summary {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    padding-top: 16px;
   }
 
   .reservation-date-time-fields {
@@ -455,4 +516,26 @@
   .reservation-form-actions button {
     width: 100%;
   }
+}
+
+.reservation-status {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: #f1f3f0;
+  color: #536057;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.reservation-status--confirmed {
+  background: #edf1e8;
+  color: #315440;
+}
+
+.reservation-status--cancelled {
+  background: #fef2f2;
+  color: #b93838;
 }
