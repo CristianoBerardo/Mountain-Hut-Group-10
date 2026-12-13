@@ -163,10 +163,13 @@ function ManageReservations() {
   const [saving, setSaving] = useState(false);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [cancelError, setCancelError] = useState("");
+  const [reservationToCancel, setReservationToCancel] =
+    useState<ReservationDTO | null>(null);
   const [openAllergenPicker, setOpenAllergenPicker] = useState<number | null>(
     null,
   );
   const editDialogRef = useRef<HTMLDialogElement>(null);
+  const cancelDialogRef = useRef<HTMLDialogElement>(null);
   const allergenPickerRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -251,6 +254,20 @@ function ManageReservations() {
     if (openAllergenPicker !== null && !dialog.open) dialog.showModal();
     if (openAllergenPicker === null && dialog.open) dialog.close();
   }, [openAllergenPicker]);
+
+  useEffect(() => {
+    const dialog = cancelDialogRef.current;
+    if (!dialog) return;
+
+    if (reservationToCancel && !dialog.open) dialog.showModal();
+    if (!reservationToCancel && dialog.open) dialog.close();
+  }, [reservationToCancel]);
+
+  function closeCancelDialog() {
+    if (cancellingId !== null) return;
+    setReservationToCancel(null);
+    setCancelError("");
+  }
 
   function startEditing(reservation: ReservationDTO) {
     setEditingId(reservation.id);
@@ -430,9 +447,13 @@ function ManageReservations() {
     ...new Set(selectableSlots.map((slot) => slot.date)),
   ];
 
-  async function handleCancelReservation(reservationId: string) {
+  async function handleCancelReservation() {
+    if (!reservationToCancel || cancellingId !== null) return;
+
+    const reservationId = reservationToCancel.id;
     setCancellingId(reservationId);
     setCancelError("");
+    setSuccessMessage("");
 
     try {
       const result = await cancelReservation(reservationId);
@@ -447,6 +468,7 @@ function ManageReservations() {
       setSuccessMessage(
         result.message || "Reservation cancelled successfully.",
       );
+      setReservationToCancel(null);
     } catch (error) {
       setCancelError(
         error instanceof Error
@@ -476,7 +498,7 @@ function ManageReservations() {
             {successMessage}
           </p>
         )}
-        {cancelError && (
+        {cancelError && !reservationToCancel && (
           <p className="client-error" role="alert">
             {cancelError}
           </p>
@@ -571,9 +593,11 @@ function ManageReservations() {
                       className="reservation-cancel-button"
                       aria-label="Cancel reservation"
                       title="Cancel reservation"
-                      onClick={() =>
-                        void handleCancelReservation(reservation.id)
-                      }
+                      onClick={() => {
+                        setCancelError("");
+                        setSuccessMessage("");
+                        setReservationToCancel(reservation);
+                      }}
                       disabled={cancellingId !== null}
                       aria-busy={cancellingId === reservation.id}
                     >
@@ -1042,6 +1066,71 @@ function ManageReservations() {
           })}
         </div>
       </main>
+
+      <dialog
+        ref={cancelDialogRef}
+        className="reservation-cancel-dialog"
+        aria-labelledby="reservation-cancel-title"
+        aria-describedby="reservation-cancel-message"
+        aria-busy={cancellingId !== null}
+        onClose={closeCancelDialog}
+        onCancel={(event) => {
+          if (cancellingId !== null) event.preventDefault();
+        }}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) closeCancelDialog();
+        }}
+      >
+        {reservationToCancel && (
+          <div className="reservation-cancel-dialog-content">
+            <h2 id="reservation-cancel-title">Cancel this reservation?</h2>
+            <p id="reservation-cancel-message">
+              Your places will become available to other guests.
+            </p>
+            <dl className="reservation-cancel-summary">
+              <div className="reservation-cancel-summary-date">
+                <dt>Date</dt>
+                <dd>{formatReservationDate(reservationToCancel.starts_at)}</dd>
+              </div>
+              <div>
+                <dt>Time</dt>
+                <dd>
+                  {formatReservationTime(reservationToCancel.starts_at)} &ndash;{" "}
+                  {formatReservationTime(reservationToCancel.ends_at)}
+                </dd>
+              </div>
+              <div>
+                <dt>Guests</dt>
+                <dd>{reservationToCancel.party_size}</dd>
+              </div>
+            </dl>
+            {cancelError && (
+              <p className="client-error" role="alert">
+                {cancelError}
+              </p>
+            )}
+            <div className="reservation-cancel-dialog-actions">
+              <button
+                type="button"
+                className="reservation-secondary-button"
+                onClick={closeCancelDialog}
+                disabled={cancellingId !== null}
+                autoFocus
+              >
+                Keep reservation
+              </button>
+              <button
+                type="button"
+                className="reservation-cancel-button"
+                onClick={() => void handleCancelReservation()}
+                disabled={cancellingId !== null}
+              >
+                {cancellingId !== null ? "Cancelling..." : "Cancel reservation"}
+              </button>
+            </div>
+          </div>
+        )}
+      </dialog>
     </div>
   );
 }
