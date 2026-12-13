@@ -893,7 +893,7 @@ describe("Reservation dietary requirements", () => {
 });
 
 describe("Reservation ownership", () => {
-  it.each(["POST", "GET", "PATCH", "DELETE"] as const)(
+  it.each(["POST", "GET", "PATCH", "CANCEL"] as const)(
     "rejects %s for another hiker before changing a reservation or sending email",
     async (method) => {
       const otherHikerId = "dddddddd-0001-0001-0001-000000000001";
@@ -920,7 +920,7 @@ describe("Reservation ownership", () => {
           ? request(app).get(path)
           : method === "PATCH"
             ? request(app).patch(path).send({ party_size: 4 })
-            : request(app).delete(path));
+            : request(app).post(`${path}/cancel`));
 
       expect(response.status).toBe(403);
       expect(response.body.code).toBe("INSUFFICIENT_PERMISSIONS");
