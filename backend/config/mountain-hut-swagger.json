@@ -836,6 +836,36 @@
         }
       }
     },
+    "/api/v1/slots/upcoming": {
+      "get": {
+        "tags": ["Slots"],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "x-roles": ["EMPLOYEE", "WARDEN"],
+        "summary": "Get upcoming meal slots (from today onwards)",
+        "operationId": "getUpcomingMealSlots",
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authorization header missing or invalid"
+          },
+          "403": {
+            "description": "Forbidden: User does not have the required role"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        }
+      }
+    },
     "/api/v1/slots/{slotId}": {
       "get": {
         "tags": ["Slots"],

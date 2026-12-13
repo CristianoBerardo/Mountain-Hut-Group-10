@@ -23,6 +23,9 @@ RUN npm ci --omit=dev --ignore-scripts
 COPY --from=backend-builder /app/backend/dist ./dist
 COPY --from=frontend-builder /app/frontend/dist ./public
 
+RUN chown -R node:node /app
+USER node
+
 EXPOSE 3000
 
 CMD ["node", "dist/app.js"]

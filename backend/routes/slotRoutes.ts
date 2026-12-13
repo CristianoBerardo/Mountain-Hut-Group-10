@@ -21,6 +21,12 @@ router.get(
 );
 // Register static paths before /:id and preserve the controller context.
 router.get(
+  "/upcoming",
+  authenticateToken,
+  authorizeRole(UserRole.EMPLOYEE, UserRole.WARDEN),
+  slotsController.getUpcomingMealSlots.bind(slotsController),
+);
+router.get(
   "/available",
   authenticateToken,
   authorizeRole(UserRole.HIKER, UserRole.EMPLOYEE, UserRole.WARDEN),

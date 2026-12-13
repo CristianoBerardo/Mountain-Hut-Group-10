@@ -24,6 +24,21 @@ export class SlotsRepository {
       );
     }
   }
+  /** List meal slots from today onwards in creation order. */
+  public async getUpcomingMealSlots(): Promise<MealSlotDTO[]> {
+    try {
+      const result = await pool.query(
+        `SELECT * FROM meal_slot WHERE date >= CURRENT_DATE ORDER BY created_at ASC`,
+      );
+      return result.rows;
+    } catch (error) {
+      return throwRepositoryError(
+        error,
+        "Unable to retrieve upcoming meal slots.",
+        "Slot already exists",
+      );
+    }
+  }
   /** Retrieve a meal slot by its database ID. */
   public async getMealSlotById(slotId: string): Promise<MealSlotDTO> {
     try {
