@@ -3,7 +3,10 @@ import { pool } from "../connections/PostgreSQL/database";
 import { InvalidRequestError, NotFoundError } from "../errors/AppError";
 import { MealReservationDTO } from "../models/dto/MealReservationDTO";
 import { ReservationAllergensDTO } from "../models/dto/ReservationAllergensDTO";
-import { CreateReservationDTO, UpdateReservationDTO } from "../models/dto/ReservationDTO";
+import {
+  CreateReservationDTO,
+  UpdateReservationDTO,
+} from "../models/dto/ReservationDTO";
 import {
   optionalString,
   positiveInteger,
@@ -96,7 +99,10 @@ function isTwoHoursAhead(slotDate: string, slotStartsAt: string): boolean {
   return diffMs >= 2 * 60 * 60 * 1000;
 }
 
-function isFortyEightHoursAhead(slotDate: string, slotStartsAt: string): boolean {
+function isFortyEightHoursAhead(
+  slotDate: string,
+  slotStartsAt: string,
+): boolean {
   // slotDate:    'YYYY-MM-DD'
   // slotStartsAt: 'HH:MM:SS' (as returned by pg) or 'HH:MM'
   const hhmm = slotStartsAt.slice(0, 5); // take only HH:MM
@@ -142,7 +148,9 @@ export class ReservationRepository {
   }
 
   /** List all reservations for a specific hiker, ordered by start time. Returns [] if none found. */
-  public async getReservationsByHikerId(hikerId: string): Promise<MealReservationDTO[]> {
+  public async getReservationsByHikerId(
+    hikerId: string,
+  ): Promise<MealReservationDTO[]> {
     try {
       const result = await pool.query<ReservationRow & SlotTimes>(
         `SELECT mr.*,
@@ -172,7 +180,10 @@ export class ReservationRepository {
       // Returns empty array (not 404) when no reservations exist for this hiker
       return result.rows.map(toMealReservation);
     } catch (error) {
-      return throwRepositoryError(error, "Unable to retrieve reservations for this hiker.");
+      return throwRepositoryError(
+        error,
+        "Unable to retrieve reservations for this hiker.",
+      );
     }
   }
   /** Retrieve a reservation together with its assigned tables. */
@@ -388,12 +399,7 @@ export class ReservationRepository {
   /** Replace a reservation's slot, table assignments, party size, and requirements atomically. */
   public async updateReservation(
     id: string,
-    {
-      meal_slot_id,
-      party_size,
-      allergens,
-      preferences,
-    }: UpdateReservationDTO,
+    { meal_slot_id, party_size, allergens, preferences }: UpdateReservationDTO,
   ): Promise<{ reservation: MealReservationDTO; tables: Assignment[] }> {
     let client: PoolClient | undefined;
     let transactionStarted = false;
@@ -426,7 +432,10 @@ export class ReservationRepository {
       const existing = resResult.rows[0];
       // 48-hour rule (US6)
       if (
-        !isFortyEightHoursAhead(existing.meal_slot_date, existing.meal_slot_starts_at)
+        !isFortyEightHoursAhead(
+          existing.meal_slot_date,
+          existing.meal_slot_starts_at,
+        )
       ) {
         throw new InvalidRequestError(
           "Cannot modify reservation less than 48 hours before the slot",
@@ -627,7 +636,7 @@ export class ReservationRepository {
     }
   }
   /** Cancel a reservation and release its assigned seats atomically. */
-  public async deleteReservation(id: string): Promise<{ message: string }> {
+  public async cancelReservation(id: string): Promise<{ message: string }> {
     let client: PoolClient | undefined;
     let transactionStarted = false;
     try {
@@ -646,15 +655,14 @@ export class ReservationRepository {
         throw new NotFoundError("Reservation not found or already cancelled");
       }
       const reservation = resResult.rows[0];
-      // 2-hour rule
-      if (
-        !isTwoHoursAhead(
-          reservation.meal_slot_date,
-          reservation.meal_slot_starts_at,
-        )
-      ) {
+      // THERE ARE NO TIME CONSTRAINTS, HIKERS CAN CANCEL A RESERVATION AT ANY TIME
+      // by convention, the reservation cannot be cancelled after the start time of the reservation
+      const startsAt = new Date(
+        `${reservation.meal_slot_date}T${reservation.meal_slot_starts_at}Z`,
+      );
+      if (startsAt.getTime() <= Date.now()) {
         throw new InvalidRequestError(
-          "Cannot cancel reservation less than 2 hours before the slot",
+          "Cannot cancel reservation after the start time of the reservation",
         );
       }
       await client.query("BEGIN");
