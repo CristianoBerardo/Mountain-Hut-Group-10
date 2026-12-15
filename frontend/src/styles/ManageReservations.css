@@ -137,7 +137,7 @@
   justify-self: start;
   margin: 0;
   color: #6b756d;
-  font-size: 13px;
+  font-size: 15px;
   text-align: left;
 }
 
@@ -146,6 +146,7 @@
   color: #253c31;
   line-height: 1.5;
   overflow-wrap: anywhere;
+  text-align: left;
 }
 
 .reservation-edit-button {
