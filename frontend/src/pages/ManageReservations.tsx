@@ -161,6 +161,11 @@ function ManageReservations() {
   const [formError, setFormError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [saving, setSaving] = useState(false);
+  const [pendingSaveReservationId, setPendingSaveReservationId] = useState<
+    string | null
+  >(null);
+  const [pendingAllergenGroupRemoval, setPendingAllergenGroupRemoval] =
+    useState<number | null>(null);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [cancelError, setCancelError] = useState("");
   const [reservationToCancel, setReservationToCancel] =
@@ -171,6 +176,9 @@ function ManageReservations() {
   const editDialogRef = useRef<HTMLDialogElement>(null);
   const cancelDialogRef = useRef<HTMLDialogElement>(null);
   const allergenPickerRef = useRef<HTMLDialogElement>(null);
+  const successDialogRef = useRef<HTMLDialogElement>(null);
+  const saveConfirmationDialogRef = useRef<HTMLDialogElement>(null);
+  const allergenGroupRemovalDialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
     let active = true;
@@ -248,6 +256,14 @@ function ManageReservations() {
   }, [editingId]);
 
   useEffect(() => {
+    const dialog = cancelDialogRef.current;
+    if (!dialog) return;
+
+    if (reservationToCancel && !dialog.open) dialog.showModal();
+    if (!reservationToCancel && dialog.open) dialog.close();
+  }, [reservationToCancel]);
+
+  useEffect(() => {
     const dialog = allergenPickerRef.current;
     if (!dialog) return;
 
@@ -256,18 +272,30 @@ function ManageReservations() {
   }, [openAllergenPicker]);
 
   useEffect(() => {
-    const dialog = cancelDialogRef.current;
+    const dialog = successDialogRef.current;
     if (!dialog) return;
 
-    if (reservationToCancel && !dialog.open) dialog.showModal();
-    if (!reservationToCancel && dialog.open) dialog.close();
-  }, [reservationToCancel]);
+    if (successMessage && !dialog.open) dialog.showModal();
+    if (!successMessage && dialog.open) dialog.close();
+  }, [successMessage]);
 
-  function closeCancelDialog() {
-    if (cancellingId !== null) return;
-    setReservationToCancel(null);
-    setCancelError("");
-  }
+  useEffect(() => {
+    const dialog = saveConfirmationDialogRef.current;
+    if (!dialog) return;
+
+    if (pendingSaveReservationId && !dialog.open) dialog.showModal();
+    if (!pendingSaveReservationId && dialog.open) dialog.close();
+  }, [pendingSaveReservationId]);
+
+  useEffect(() => {
+    const dialog = allergenGroupRemovalDialogRef.current;
+    if (!dialog) return;
+
+    if (pendingAllergenGroupRemoval !== null && !dialog.open) {
+      dialog.showModal();
+    }
+    if (pendingAllergenGroupRemoval === null && dialog.open) dialog.close();
+  }, [pendingAllergenGroupRemoval]);
 
   function startEditing(reservation: ReservationDTO) {
     setEditingId(reservation.id);
@@ -287,7 +315,10 @@ function ManageReservations() {
   }
 
   function stopEditing() {
+    window.scrollTo({ top: 0, behavior: "auto" });
     setEditingId(null);
+    setPendingSaveReservationId(null);
+    setPendingAllergenGroupRemoval(null);
     setSelectedDate("");
     setDraft(null);
     setFormError("");
@@ -347,7 +378,14 @@ function ManageReservations() {
     setFormError("");
   }
 
-  async function saveChanges(
+  function confirmRemoveAllergenGroup() {
+    if (pendingAllergenGroupRemoval === null) return;
+
+    removeAllergenGroup(pendingAllergenGroupRemoval);
+    setPendingAllergenGroupRemoval(null);
+  }
+
+  function saveChanges(
     event: FormEvent<HTMLFormElement>,
     reservationId: string,
   ) {
@@ -398,6 +436,22 @@ function ManageReservations() {
       }
     }
 
+    setPendingSaveReservationId(reservationId);
+  }
+
+  async function confirmSaveChanges() {
+    const reservationId = pendingSaveReservationId;
+    if (!reservationId || saving) return;
+
+    if (!draft) {
+      setPendingSaveReservationId(null);
+      setFormError(
+        "Your reservation changes are no longer available. Please try again.",
+      );
+      return;
+    }
+
+    setPendingSaveReservationId(null);
     setSaving(true);
     setFormError("");
     setSuccessMessage("");
@@ -422,6 +476,7 @@ function ManageReservations() {
       setEditingId(null);
       setDraft(null);
       setOpenAllergenPicker(null);
+      window.scrollTo({ top: 0, behavior: "auto" });
       setSuccessMessage("Reservation updated successfully.");
     } catch (error) {
       setFormError(
@@ -526,10 +581,10 @@ function ManageReservations() {
             return (
               <article
                 className="reservation-card"
-                data-status={reservation.status}
                 key={reservation.id}
+                data-status={reservation.status}
               >
-                <div className="reservation-card-heading">
+                <div className="reservation-card-content">
                   <div className="reservation-date-time">
                     <h2>{formatReservationDate(reservation.starts_at)}</h2>
                     <p className="reservation-time">
@@ -538,72 +593,72 @@ function ManageReservations() {
                     </p>
                     <span
                       className={`reservation-status reservation-status--${reservation.status.toLowerCase()}`}
+                      role="status"
                     >
                       {reservation.status}
                     </span>
                   </div>
-                </div>
+                  <div className="reservation-card-details">
+                    <div className="reservation-card-actions">
+                      {!isEditing &&
+                        (editable ? (
+                          <button
+                            type="button"
+                            className="reservation-edit-button"
+                            onClick={() => startEditing(reservation)}
+                          >
+                            Edit reservation
+                          </button>
+                        ) : (
+                          <p className="reservations-field-hint reservation-edit-unavailable">
+                            {reservation.status !== "CONFIRMED"
+                              ? "This reservation can no longer be changed."
+                              : `Changes close ${MODIFICATION_NOTICE_HOURS} hours before the meal.`}
+                          </p>
+                        ))
+                      }
+                      {!isEditing && cancellable && (
+                        <button
+                          type="button"
+                          className="reservation-cancel-button"
+                          disabled={cancellingId !== null}
+                          onClick={() => {
+                            setCancelError("");
+                            setReservationToCancel(reservation);
+                          }}
+                        >
+                          <Trash2 size={16} aria-hidden="true" />
+                          Cancel reservation
+                        </button>
+                      )}
+                    </div>
 
-                <dl className="reservation-summary">
-                  <div>
-                    <dt>Party size</dt>
-                    <dd>{reservation.party_size}</dd>
+                    <dl className="reservation-summary">
+                      <div>
+                        <dt>Party size</dt>
+                        <dd>{reservation.party_size}</dd>
+                      </div>
+                      <div>
+                        <dt>Allergen groups</dt>
+                        <dd>
+                          {(reservation.allergens ?? []).length
+                            ? (reservation.allergens ?? [])
+                              .map(
+                                (group) =>
+                                  `${group.people_count}: ${group.allergens
+                                    .map((allergen) => ALLERGEN_LABELS[allergen])
+                                    .join(", ")}`,
+                              )
+                              .join("; ")
+                            : "None"}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>Other requirements</dt>
+                        <dd>{reservation.preferences || "None"}</dd>
+                      </div>
+                    </dl>
                   </div>
-                  <div>
-                    <dt>Allergen groups</dt>
-                    <dd>
-                      {(reservation.allergens ?? []).length
-                        ? (reservation.allergens ?? [])
-                          .map(
-                            (group) =>
-                              `${group.people_count}: ${group.allergens
-                                .map((allergen) => ALLERGEN_LABELS[allergen])
-                                .join(", ")}`,
-                          )
-                          .join("; ")
-                        : "None"}
-                    </dd>
-                  </div>
-                  <div className="reservation-preferences">
-                    <dt>Other requirements</dt>
-                    <dd>{reservation.preferences || "None"}</dd>
-                  </div>
-                </dl>
-
-                <div className="reservation-actions">
-                  {!isEditing &&
-                    (editable ? (
-                      <button
-                        type="button"
-                        className="reservation-edit-button"
-                        onClick={() => startEditing(reservation)}
-                      >
-                        Edit reservation
-                      </button>
-                    ) : (
-                      <p className="reservations-field-hint reservation-edit-unavailable reservation-header-action">
-                        {reservation.status !== "CONFIRMED"
-                          ? "This reservation can no longer be changed."
-                          : `Changes close ${MODIFICATION_NOTICE_HOURS} hours before the meal.`}
-                      </p>
-                    ))}
-                  {cancellable && (
-                    <button
-                      type="button"
-                      className="reservation-cancel-button"
-                      aria-label="Cancel reservation"
-                      title="Cancel reservation"
-                      onClick={() => {
-                        setCancelError("");
-                        setSuccessMessage("");
-                        setReservationToCancel(reservation);
-                      }}
-                      disabled={cancellingId !== null}
-                      aria-busy={cancellingId === reservation.id}
-                    >
-                      <Trash2 size={18} aria-hidden="true" />
-                    </button>
-                  )}
                 </div>
 
                 {isEditing && draft ? (
@@ -811,7 +866,13 @@ function ManageReservations() {
                                 <button
                                   type="button"
                                   className="reservation-remove-button"
-                                  onClick={() => removeAllergenGroup(index)}
+                                  onClick={() => {
+                                    if (group.allergens.length === 0) {
+                                      removeAllergenGroup(index);
+                                    } else {
+                                      setPendingAllergenGroupRemoval(index);
+                                    }
+                                  }}
                                 >
                                   Remove group
                                 </button>
@@ -1066,27 +1127,23 @@ function ManageReservations() {
           })}
         </div>
       </main>
-
       <dialog
         ref={cancelDialogRef}
         className="reservation-cancel-dialog"
         aria-labelledby="reservation-cancel-title"
         aria-describedby="reservation-cancel-message"
-        aria-busy={cancellingId !== null}
-        onClose={closeCancelDialog}
+        onClose={() => setReservationToCancel(null)}
         onCancel={(event) => {
           if (cancellingId !== null) event.preventDefault();
         }}
-        onClick={(event) => {
-          if (event.target === event.currentTarget) closeCancelDialog();
-        }}
       >
-        {reservationToCancel && (
-          <div className="reservation-cancel-dialog-content">
-            <h2 id="reservation-cancel-title">Cancel this reservation?</h2>
-            <p id="reservation-cancel-message">
-              Your places will become available to other guests.
-            </p>
+        <div className="reservation-cancel-dialog-content">
+          <h2 id="reservation-cancel-title">Cancel reservation?</h2>
+          <p id="reservation-cancel-message">
+            Are you sure you want to cancel this reservation? This action cannot
+            be undone.
+          </p>
+          {reservationToCancel && (
             <dl className="reservation-cancel-summary">
               <div className="reservation-cancel-summary-date">
                 <dt>Date</dt>
@@ -1095,41 +1152,138 @@ function ManageReservations() {
               <div>
                 <dt>Time</dt>
                 <dd>
-                  {formatReservationTime(reservationToCancel.starts_at)} &ndash;{" "}
+                  {formatReservationTime(reservationToCancel.starts_at)} -{" "}
                   {formatReservationTime(reservationToCancel.ends_at)}
                 </dd>
               </div>
               <div>
-                <dt>Guests</dt>
+                <dt>Party size</dt>
                 <dd>{reservationToCancel.party_size}</dd>
               </div>
             </dl>
-            {cancelError && (
-              <p className="client-error" role="alert">
-                {cancelError}
-              </p>
-            )}
-            <div className="reservation-cancel-dialog-actions">
-              <button
-                type="button"
-                className="reservation-secondary-button"
-                onClick={closeCancelDialog}
-                disabled={cancellingId !== null}
-                autoFocus
-              >
-                Keep reservation
-              </button>
-              <button
-                type="button"
-                className="reservation-cancel-button"
-                onClick={() => void handleCancelReservation()}
-                disabled={cancellingId !== null}
-              >
-                {cancellingId !== null ? "Cancelling..." : "Cancel reservation"}
-              </button>
-            </div>
+          )}
+          {cancelError && (
+            <p className="client-error" role="alert">
+              {cancelError}
+            </p>
+          )}
+          <div className="reservation-cancel-dialog-actions">
+            <button
+              type="button"
+              className="reservation-secondary-button"
+              autoFocus
+              disabled={cancellingId !== null}
+              onClick={() => setReservationToCancel(null)}
+            >
+              Keep reservation
+            </button>
+            <button
+              type="button"
+              className="reservation-cancel-button"
+              disabled={cancellingId !== null || !reservationToCancel}
+              onClick={handleCancelReservation}
+            >
+              {cancellingId !== null ? "Cancelling..." : "Cancel reservation"}
+            </button>
           </div>
-        )}
+        </div>
+      </dialog>
+      <dialog
+        ref={successDialogRef}
+        className="reservation-success-dialog"
+        aria-labelledby="reservation-success-title"
+        aria-describedby="reservation-success-message"
+        onClose={() => setSuccessMessage("")}
+      >
+        <div className="reservation-success-content" role="status">
+          <div className="reservation-success-icon" aria-hidden="true">
+            ✓
+          </div>
+          <h2 id="reservation-success-title">Success</h2>
+          <p id="reservation-success-message">{successMessage}</p>
+          <button
+            type="button"
+            className="client-button"
+            onClick={() => setSuccessMessage("")}
+          >
+            Continue
+          </button>
+        </div>
+      </dialog>
+      <dialog
+        ref={saveConfirmationDialogRef}
+        className="reservation-confirmation-dialog"
+        aria-labelledby="reservation-save-confirmation-title"
+        aria-describedby="reservation-save-confirmation-message"
+        onClose={() => setPendingSaveReservationId(null)}
+      >
+        <div className="reservation-confirmation-content">
+          <div className="reservation-confirmation-icon" aria-hidden="true">
+            ?
+          </div>
+          <h2 id="reservation-save-confirmation-title">
+            Save reservation changes?
+          </h2>
+          <p id="reservation-save-confirmation-message">
+            Are you sure you want to save these changes?
+          </p>
+          <div className="reservation-confirmation-actions">
+            <button
+              type="button"
+              className="reservation-secondary-button"
+              autoFocus
+              onClick={() => setPendingSaveReservationId(null)}
+            >
+              Go back
+            </button>
+            <button
+              type="button"
+              className="client-button"
+              onClick={confirmSaveChanges}
+              disabled={saving}
+            >
+              {saving ? "Saving…" : "Save changes"}
+            </button>
+          </div>
+        </div>
+      </dialog>
+      <dialog
+        ref={allergenGroupRemovalDialogRef}
+        className="reservation-confirmation-dialog"
+        aria-labelledby="allergen-group-removal-title"
+        aria-describedby="allergen-group-removal-message"
+        onClose={() => setPendingAllergenGroupRemoval(null)}
+      >
+        <div className="reservation-confirmation-content">
+          <div
+            className="reservation-confirmation-icon reservation-confirmation-icon-danger"
+            aria-hidden="true"
+          >
+            !
+          </div>
+          <h2 id="allergen-group-removal-title">Remove allergen group?</h2>
+          <p id="allergen-group-removal-message">
+            Are you sure you want to remove it? Its people
+            count and selected allergens will be removed.
+          </p>
+          <div className="reservation-confirmation-actions">
+            <button
+              type="button"
+              className="reservation-secondary-button"
+              autoFocus
+              onClick={() => setPendingAllergenGroupRemoval(null)}
+            >
+              Keep
+            </button>
+            <button
+              type="button"
+              className="reservation-remove-button"
+              onClick={confirmRemoveAllergenGroup}
+            >
+              Remove
+            </button>
+          </div>
+        </div>
       </dialog>
     </div>
   );
