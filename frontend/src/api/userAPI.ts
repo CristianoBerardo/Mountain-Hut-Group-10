@@ -3,6 +3,7 @@ import type {
   CreateHikerByEmployeeResponseDTO,
   HikerSearchResultDTO,
 } from "../dto/UserDTO";
+export type { HikerSearchResultDTO } from "../dto/UserDTO";
 import { requestJSON } from "./request";
 
 export function searchHikers(query: string): Promise<HikerSearchResultDTO[]> {

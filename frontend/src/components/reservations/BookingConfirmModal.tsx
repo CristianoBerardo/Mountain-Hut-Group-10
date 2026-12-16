@@ -8,6 +8,8 @@ import { formatDay, formatTimeRange } from "../../utils/slotFormat";
 
 interface BookingConfirmModalProps {
   opened: boolean;
+  title?: string;
+  hikerLabel?: string;
   slot: AvailableSlotDTO | null;
   partySize: number;
   requirements: PartyRequirement[];
@@ -22,6 +24,8 @@ function peopleLabel(count: number): string {
 
 function BookingConfirmModal({
   opened,
+  title = "Confirm your booking",
+  hikerLabel,
   slot,
   partySize,
   requirements,
@@ -36,7 +40,7 @@ function BookingConfirmModal({
       closeOnClickOutside={!submitting}
       closeOnEscape={!submitting}
       withCloseButton={!submitting}
-      title="Confirm your booking"
+      title={title}
       centered
       styles={{
         title: {
@@ -48,6 +52,11 @@ function BookingConfirmModal({
     >
       {slot && (
         <Stack gap="sm">
+          {hikerLabel && (
+            <Text fw={600} c="var(--mh-text-heading)">
+              {hikerLabel}
+            </Text>
+          )}
           <Text c="var(--mh-text-muted)">{peopleLabel(partySize)}</Text>
           <Text c="var(--mh-text-muted)">{formatDay(slot.date)}</Text>
           <Text c="var(--mh-text-muted)">{formatTimeRange(slot)}</Text>
