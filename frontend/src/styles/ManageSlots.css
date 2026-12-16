@@ -157,6 +157,17 @@
   background: #254532;
 }
 
+.slots-btn.secondary {
+  color: var(--accent);
+  background: var(--accent-bg);
+  border-color: var(--accent-border);
+}
+
+.slots-btn.secondary:hover:not(:disabled) {
+  background: #e1e8d8;
+  border-color: var(--accent);
+}
+
 .slots-btn.ghost {
   color: var(--text);
   background: transparent;
@@ -241,7 +252,15 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 8px;
+}
+
+.slot-list-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .slot-day {
@@ -888,4 +907,128 @@
 
 .manage-slots-page .time-picker-band {
   background: #edf1e8;
+}
+
+/* ---------- Repeat weekly schedule (MH-09) ---------- */
+
+.repeat-week-header h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.repeat-week-header p {
+  margin: 6px 0 0;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.repeat-week-first-section {
+  margin-top: 18px;
+}
+
+.source-week-preview {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px;
+}
+
+.source-week-preview-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  background: #fafafa;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.preview-date {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--accent);
+}
+
+.preview-time {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-h);
+}
+
+.preview-tables {
+  font-size: 13px;
+  color: var(--text);
+}
+
+.preview-tables.warn {
+  color: #b45309;
+}
+
+.target-week-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.target-weeks-list {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.target-week-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  background: #fafafa;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.target-week-card.replace {
+  background: #fffbeb;
+  border-color: #fde68a;
+}
+
+.target-week-card.conflict {
+  background: var(--error-bg);
+  border-color: var(--error-border);
+}
+
+.target-week-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.target-week-range {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-h);
+}
+
+.target-week-note {
+  font-size: 13px;
+  color: var(--text);
+}
+
+.target-week-note.warn {
+  color: #92400e;
+}
+
+.target-week-note.error {
+  color: var(--error);
+  font-weight: 600;
 }

@@ -5,6 +5,8 @@ import type {
     CreateMealSlotDTO,
     MealSlotDTO,
     MealSlotDetailsDTO,
+    RepeatWeeklyScheduleRequestDTO,
+    RepeatWeeklyScheduleResponseDTO,
 } from "../dto/SlotDTO";
 import { ApiError, requestJSON } from "./request";
 
@@ -63,4 +65,10 @@ export function addTableToSlot(slotId: string, diningTableId: string): Promise<u
 
 export function removeTableFromSlot(slotId: string, diningTableId: string): Promise<unknown> {
     return requestJSON(`/slots/${slotId}/tables/${diningTableId}`, "DELETE");
+}
+
+export function repeatWeeklySchedule(
+    body: RepeatWeeklyScheduleRequestDTO,
+): Promise<RepeatWeeklyScheduleResponseDTO> {
+    return requestJSON<RepeatWeeklyScheduleResponseDTO>("/slots/repeat-week", "POST", body);
 }
