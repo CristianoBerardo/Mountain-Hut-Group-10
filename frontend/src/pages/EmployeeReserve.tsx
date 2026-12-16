@@ -92,7 +92,8 @@ function EmployeeReserve() {
 
   const size = Number(partySize);
   const validSize = Number.isInteger(size) && size > 0;
-  const tooMany = !!selectedSlot && validSize && size > selectedSlot.available_seats;
+  const tooMany =
+    !!selectedSlot && validSize && size > selectedSlot.available_seats;
 
   async function handleReserve(e: React.FormEvent) {
     e.preventDefault();
@@ -146,7 +147,9 @@ function EmployeeReserve() {
 
     const allergenCombos = requirements
       .filter((r) => r.hasAllergies && r.allergens.length > 0)
-      .map((r) => [...r.allergens].sort((a, b) => a.localeCompare(b)).join(","));
+      .map((r) =>
+        [...r.allergens].sort((a, b) => a.localeCompare(b)).join(","),
+      );
     if (allergenCombos.some((c, i) => allergenCombos.indexOf(c) !== i)) {
       setBookingError(
         "Two requirements have the exact same allergens. Please combine them into one.",

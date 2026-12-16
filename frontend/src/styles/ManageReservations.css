@@ -1240,7 +1240,6 @@
   .reservation-allergen-group > .reservation-remove-button {
     grid-column: 1;
   }
-
 }
 
 @media (max-width: 600px) {
