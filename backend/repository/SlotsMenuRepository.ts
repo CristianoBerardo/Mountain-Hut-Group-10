@@ -133,32 +133,8 @@ export class SlotsMenuRepository {
       await client.query("BEGIN");
       transactionStarted = true;
 
-      // Lock the slot before its association to match the other menu operations
-      const slotResult = await client.query<{
-        id: string;
-        date: string;
-        starts_at: string;
-      }>(
-        `SELECT id, date::text AS date, starts_at::text AS starts_at
-         FROM meal_slot
-         WHERE id = $1
-         FOR UPDATE`,
-        [meal_slot_id],
-      );
-      if (slotResult.rows.length === 0) {
-        throw new NotFoundError("Slot not found.");
-      }
-
-      const existingResult = await client.query<{ id: string }>(
-        `SELECT id
-         FROM meal_slot_menu
-         WHERE meal_slot_id = $1
-         FOR UPDATE`,
-        [meal_slot_id],
-      );
-      if (existingResult.rows.length === 0) {
-        throw new NotFoundError("No menu assigned to this slot.");
-      }
+      const { slotResult, existingResult } =
+        await this.getExistingMealSlotAndMealSlotMenu(client, meal_slot_id);
 
       let selectedMenu: MenuDTO | undefined;
       if (update.menu_id !== undefined) {
@@ -254,32 +230,8 @@ export class SlotsMenuRepository {
       await client.query("BEGIN");
       transactionStarted = true;
 
-      // Lock the slot before its association to match the other menu operations
-      const slotResult = await client.query<{
-        id: string;
-        date: string;
-        starts_at: string;
-      }>(
-        `SELECT id, date::text AS date, starts_at::text AS starts_at
-         FROM meal_slot
-         WHERE id = $1
-         FOR UPDATE`,
-        [meal_slot_id],
-      );
-      if (slotResult.rows.length === 0) {
-        throw new NotFoundError("Slot not found.");
-      }
-
-      const existingResult = await client.query<{ id: string }>(
-        `SELECT id
-         FROM meal_slot_menu
-         WHERE meal_slot_id = $1
-         FOR UPDATE`,
-        [meal_slot_id],
-      );
-      if (existingResult.rows.length === 0) {
-        throw new NotFoundError("No menu assigned to this slot.");
-      }
+      const { slotResult, existingResult } =
+        await this.getExistingMealSlotAndMealSlotMenu(client, meal_slot_id);
 
       // An assignment must remain fixed once the slot has started
       const slot = slotResult.rows[0];
@@ -316,5 +268,39 @@ export class SlotsMenuRepository {
     } finally {
       client?.release();
     }
+  }
+
+  private async getExistingMealSlotAndMealSlotMenu(
+    client: PoolClient,
+    meal_slot_id: string,
+  ) {
+    // Lock the slot before its association to match the other menu operations
+    const slotResult = await client.query<{
+      id: string;
+      date: string;
+      starts_at: string;
+    }>(
+      `SELECT id, date::text AS date, starts_at::text AS starts_at
+         FROM meal_slot
+         WHERE id = $1
+         FOR UPDATE`,
+      [meal_slot_id],
+    );
+    if (slotResult.rows.length === 0) {
+      throw new NotFoundError("Slot not found.");
+    }
+
+    const existingResult = await client.query<{ id: string }>(
+      `SELECT id
+         FROM meal_slot_menu
+         WHERE meal_slot_id = $1
+         FOR UPDATE`,
+      [meal_slot_id],
+    );
+    if (existingResult.rows.length === 0) {
+      throw new NotFoundError("No menu assigned to this slot.");
+    }
+
+    return { slotResult, existingResult };
   }
 }
