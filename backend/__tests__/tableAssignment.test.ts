@@ -67,8 +67,9 @@ describe("assignTablesToParty", () => {
         seatsAssigned: 3,
       },
     ]);
-    expect(result.reduce((sum, assignment) => sum + assignment.seatsAssigned, 0))
-      .toBe(8);
+    expect(
+      result.reduce((sum, assignment) => sum + assignment.seatsAssigned, 0),
+    ).toBe(8);
   });
 
   it("searches combinations of three tables when no pair has enough seats", () => {
@@ -93,9 +94,7 @@ describe("assignTablesToParty", () => {
 
   it("throws when party size is not positive", () => {
     expect(() => assignTablesToParty(0, tables)).toThrow("INVALID_PARTY_SIZE");
-    expect(() => assignTablesToParty(-1, tables)).toThrow(
-      "INVALID_PARTY_SIZE",
-    );
+    expect(() => assignTablesToParty(-1, tables)).toThrow("INVALID_PARTY_SIZE");
     expect(() => assignTablesToParty(1.5, tables)).toThrow(
       "INVALID_PARTY_SIZE",
     );

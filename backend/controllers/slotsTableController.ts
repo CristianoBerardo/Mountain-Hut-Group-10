@@ -68,8 +68,10 @@ export class SlotsTableController {
         date,
         time,
       );
-      const availableSeats =
-        availability.tables.reduce((total, table) => total + table.freeSeats, 0);
+      const availableSeats = availability.tables.reduce(
+        (total, table) => total + table.freeSeats,
+        0,
+      );
       const assignments: ReturnType<typeof assignTablesToParty> =
         availability.meal_slot_id === null
           ? []

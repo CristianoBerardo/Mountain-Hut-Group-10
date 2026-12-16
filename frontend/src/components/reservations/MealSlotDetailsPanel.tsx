@@ -128,9 +128,7 @@ function MealSlotDetailsPanel({
             allowDecimal={false}
             placeholder={partySizePlaceholder}
             value={partySize === "" ? "" : Number(partySize)}
-            onChange={(val) =>
-              onChangePartySize(val === "" ? "" : String(val))
-            }
+            onChange={(val) => onChangePartySize(val === "" ? "" : String(val))}
           />
           {partySizeHint}
         </Stack>

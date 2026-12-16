@@ -25,7 +25,7 @@ export async function sendEmail(
 
 export async function sendReservationConfirmation(
   to: string,
-  details: ReservationEmailDetails
+  details: ReservationEmailDetails,
 ): Promise<void> {
   const subject = `Mountain Hut - Reservation Confirmed (#${details.reservationId.slice(0, 8)})`;
   const text = buildConfirmationText(details);
@@ -141,7 +141,7 @@ function buildPasswordResetHtml(d: PasswordResetEmailDetails): string {
 
 function buildConfirmationText(d: ReservationEmailDetails): string {
   const tableList = d.tables
-    .map(t => `- Table ${t.tableNumber} (${t.seatsAssigned} seats)`)
+    .map((t) => `- Table ${t.tableNumber} (${t.seatsAssigned} seats)`)
     .join("\n");
 
   return [
@@ -159,13 +159,16 @@ function buildConfirmationText(d: ReservationEmailDetails): string {
     "Please note: reservations can be cancelled or modified up to 2 hours before the service time.",
     "",
     "We look forward to welcoming you to the hut!",
-    "Mountain Hut Team"
+    "Mountain Hut Team",
   ].join("\n");
 }
 
 function buildConfirmationHtml(d: ReservationEmailDetails): string {
   const tableRows = d.tables
-    .map(t => `<li><strong>Table ${t.tableNumber}</strong>: ${t.seatsAssigned} seat(s)</li>`)
+    .map(
+      (t) =>
+        `<li><strong>Table ${t.tableNumber}</strong>: ${t.seatsAssigned} seat(s)</li>`,
+    )
     .join("");
 
   return `
@@ -196,7 +199,7 @@ function buildConfirmationHtml(d: ReservationEmailDetails): string {
 
 function buildUpdateText(d: ReservationEmailDetails): string {
   const tableList = d.tables
-    .map(t => `- Table ${t.tableNumber} (${t.seatsAssigned} seats)`)
+    .map((t) => `- Table ${t.tableNumber} (${t.seatsAssigned} seats)`)
     .join("\n");
 
   return [
@@ -220,7 +223,10 @@ function buildUpdateText(d: ReservationEmailDetails): string {
 
 function buildUpdateHtml(d: ReservationEmailDetails): string {
   const tableRows = d.tables
-    .map(t => `<li><strong>Table ${t.tableNumber}</strong>: ${t.seatsAssigned} seat(s)</li>`)
+    .map(
+      (t) =>
+        `<li><strong>Table ${t.tableNumber}</strong>: ${t.seatsAssigned} seat(s)</li>`,
+    )
     .join("");
 
   return `

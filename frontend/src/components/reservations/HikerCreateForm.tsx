@@ -144,7 +144,11 @@ function HikerCreateForm({ mode, onCreated, onCancel }: HikerCreateFormProps) {
         )}
 
         <Group gap="sm">
-          <Button type="button" loading={creating} onClick={() => void handleCreate()}>
+          <Button
+            type="button"
+            loading={creating}
+            onClick={() => void handleCreate()}
+          >
             {mode === "temporary"
               ? "Save temporary hiker"
               : "Create full account"}

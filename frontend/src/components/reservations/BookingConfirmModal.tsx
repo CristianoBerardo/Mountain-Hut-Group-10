@@ -100,11 +100,7 @@ function BookingConfirmModal({
             >
               Cancel
             </Button>
-            <Button
-              type="button"
-              loading={submitting}
-              onClick={onConfirm}
-            >
+            <Button type="button" loading={submitting} onClick={onConfirm}>
               Confirm booking
             </Button>
           </Group>

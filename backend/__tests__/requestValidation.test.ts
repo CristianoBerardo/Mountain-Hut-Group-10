@@ -32,7 +32,9 @@ describe("Request Validation Utils", () => {
     });
 
     it("throws when string is missing or empty or whitespace only", () => {
-      expect(() => requiredString(undefined, "field")).toThrow(InvalidRequestError);
+      expect(() => requiredString(undefined, "field")).toThrow(
+        InvalidRequestError,
+      );
       expect(() => requiredString(null, "field")).toThrow(InvalidRequestError);
       expect(() => requiredString("", "field")).toThrow(InvalidRequestError);
       expect(() => requiredString("   ", "field")).toThrow(InvalidRequestError);
@@ -62,9 +64,15 @@ describe("Request Validation Utils", () => {
     });
 
     it("throws when negative, float or non-number", () => {
-      expect(() => nonNegativeInteger(-1, "count")).toThrow(InvalidRequestError);
-      expect(() => nonNegativeInteger(1.5, "count")).toThrow(InvalidRequestError);
-      expect(() => nonNegativeInteger("0", "count")).toThrow(InvalidRequestError);
+      expect(() => nonNegativeInteger(-1, "count")).toThrow(
+        InvalidRequestError,
+      );
+      expect(() => nonNegativeInteger(1.5, "count")).toThrow(
+        InvalidRequestError,
+      );
+      expect(() => nonNegativeInteger("0", "count")).toThrow(
+        InvalidRequestError,
+      );
     });
   });
 
