@@ -43,6 +43,13 @@ export function isBookable(slot: AvailableSlotDTO, now: Date = new Date()): bool
     return slotStart(slot).getTime() - now.getTime() >= BOOKING_NOTICE_HOURS * 60 * 60 * 1000;
 }
 
+export function isEmployeeBookable(
+  slot: AvailableSlotDTO,
+  now: Date = new Date(),
+): boolean {
+  return slotStart(slot).getTime() > now.getTime();
+}
+
 export function formatDay(day: string): string {
     return new Date(`${day}T00:00`).toLocaleDateString("en-GB", {
         weekday: "long",

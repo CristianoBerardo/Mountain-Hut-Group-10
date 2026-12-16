@@ -1,0 +1,26 @@
+:root {
+  --mh-bg-page: #f7f6f1;
+  --mh-bg-surface: #ffffff;
+  --mh-bg-subtle: #fafbf8;
+  --mh-bg-accent: #edf1e8;
+
+  --mh-text-primary: #23332c;
+  --mh-text-heading: #253c31;
+  --mh-text-label: #344a3d;
+  --mh-text-muted: #6b756d;
+
+  --mh-brand: #315440;
+  --mh-brand-hover: #254532;
+  --mh-brand-focus: #718b69;
+
+  --mh-border: #e8e9df;
+  --mh-border-input: #d9e0d6;
+  --mh-border-subtle: #dfe5dc;
+  --mh-border-accent: #a9bea7;
+  --mh-border-accent-soft: #b8c8b4;
+
+  --mh-danger: #9f2d2d;
+  --mh-danger-border: #e2bcbc;
+
+  --mh-shadow-card: 0 16px 42px rgba(35, 51, 44, 0.09);
+}

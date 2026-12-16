@@ -893,7 +893,7 @@ describe("Reservation dietary requirements", () => {
 });
 
 describe("Reservation ownership", () => {
-  it.each(["POST", "GET", "PATCH", "DELETE"] as const)(
+  it.each(["POST", "GET", "PATCH", "CANCEL"] as const)(
     "rejects %s for another hiker before changing a reservation or sending email",
     async (method) => {
       const otherHikerId = "dddddddd-0001-0001-0001-000000000001";
@@ -920,7 +920,7 @@ describe("Reservation ownership", () => {
           ? request(app).get(path)
           : method === "PATCH"
             ? request(app).patch(path).send({ party_size: 4 })
-            : request(app).delete(path));
+            : request(app).post(`${path}/cancel`));
 
       expect(response.status).toBe(403);
       expect(response.body.code).toBe("INSUFFICIENT_PERMISSIONS");
@@ -1475,5 +1475,455 @@ describe("US6 reservation updates and hiker lookup", () => {
     expect(response.body.reservation.party_size).toBe(4);
     expect(sendReservationUpdate).toHaveBeenCalledTimes(1);
     consoleError.mockRestore();
+  });
+});
+
+describe("POST /api/v1/reservations/:id/cancel", () => {
+  const path = `/api/v1/reservations/${reservation.id}/cancel`;
+  const startsAt = Date.parse(reservation.starts_at);
+  let nowSpy: jest.SpyInstance<number, []>;
+
+  beforeEach(() => {
+    nowSpy = jest.spyOn(Date, "now").mockReturnValue(startsAt - 30 * 60 * 1000);
+  });
+
+  afterEach(() => {
+    nowSpy.mockRestore();
+  });
+
+  function configureCancellation({
+    status = "CONFIRMED",
+    failedStatement,
+    rollbackFails = false,
+  }: {
+    status?: string;
+    failedStatement?: string;
+    rollbackFails?: boolean;
+  } = {}) {
+    const storedReservation = { ...reservationRow, ...slotTimes, status };
+    poolQuery
+      .mockResolvedValueOnce({ rows: [hikerRow] } as never)
+      .mockResolvedValueOnce({
+        rows: [{ ...storedReservation, allergens: [], tables: [] }],
+      } as never);
+
+    clientQuery.mockImplementation(async (sql: string) => {
+      if (failedStatement && sql.includes(failedStatement)) {
+        throw new Error("Simulated cancellation database failure");
+      }
+      if (rollbackFails && sql === "ROLLBACK") {
+        throw new Error("Simulated rollback failure");
+      }
+      if (sql.includes("SELECT mr.*")) {
+        return {
+          rows: status === "CONFIRMED" ? [storedReservation] : [],
+        };
+      }
+      return { rows: [] };
+    });
+  }
+
+  function expectNoCancellationWrites() {
+    const mutations = clientQuery.mock.calls
+      .map(([sql]) => String(sql).trim())
+      .filter((sql) => /^(BEGIN|UPDATE|DELETE|COMMIT|ROLLBACK)\b/i.test(sql));
+    expect(mutations).toEqual([]);
+    expect(release).toHaveBeenCalledTimes(1);
+  }
+
+  it.each([
+    ["three hours", 3 * 60 * 60 * 1000],
+    ["thirty minutes", 30 * 60 * 1000],
+    ["one millisecond", 1],
+  ] as const)(
+    "cancels %s before the start, preserves the reservation and releases its seats",
+    async (_description, millisecondsBeforeStart) => {
+      nowSpy.mockReturnValue(startsAt - millisecondsBeforeStart);
+      configureCancellation();
+
+      const response = await request(app).post(path);
+
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({
+        message: "Reservation cancelled successfully",
+      });
+      expect(clientQuery).toHaveBeenCalledWith(
+        expect.stringContaining("SET status = 'CANCELLED'"),
+        [reservation.id],
+      );
+      expect(clientQuery).toHaveBeenCalledWith(
+        expect.stringContaining("DELETE FROM reservation_table"),
+        [reservation.id],
+      );
+      expect(clientQuery).not.toHaveBeenCalledWith(
+        expect.stringMatching(/DELETE\s+FROM\s+meal_reservation\b/i),
+        expect.anything(),
+      );
+
+      const statements = clientQuery.mock.calls.map(([sql]) => String(sql).trim());
+      const updateIndex = statements.findIndex((sql) =>
+        sql.startsWith("UPDATE meal_reservation"),
+      );
+      const releaseSeatsIndex = statements.findIndex((sql) =>
+        sql.startsWith("DELETE FROM reservation_table"),
+      );
+      expect(statements.indexOf("BEGIN")).toBeGreaterThanOrEqual(0);
+      expect(statements.indexOf("BEGIN")).toBeLessThan(updateIndex);
+      expect(updateIndex).toBeLessThan(releaseSeatsIndex);
+      expect(releaseSeatsIndex).toBeLessThan(statements.indexOf("COMMIT"));
+      expect(clientQuery).not.toHaveBeenCalledWith("ROLLBACK");
+      expect(release).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it.each([
+    ["exactly at the start", 0],
+    ["one millisecond after the start", 1],
+    ["one day after the start", 24 * 60 * 60 * 1000],
+  ] as const)(
+    "rejects cancellation %s without changing the reservation or its seats",
+    async (_description, millisecondsAfterStart) => {
+      nowSpy.mockReturnValue(startsAt + millisecondsAfterStart);
+      configureCancellation();
+
+      const response = await request(app).post(path);
+
+      expect(response.status).toBe(400);
+      expect(response.body).toEqual({
+        code: "INVALID_REQUEST",
+        error: "Cannot cancel reservation after the start time of the reservation",
+      });
+      expectNoCancellationWrites();
+    },
+  );
+
+  it("returns 404 for a missing reservation before starting a cancellation", async () => {
+    poolQuery
+      .mockResolvedValueOnce({ rows: [hikerRow] } as never)
+      .mockResolvedValueOnce({ rows: [] } as never);
+
+    const response = await request(app).post(path);
+
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({
+      code: "NOT_FOUND",
+      error: "Reservation not found",
+    });
+    expect(connectSpy).not.toHaveBeenCalled();
+    expect(clientQuery).not.toHaveBeenCalled();
+  });
+
+  it("returns 404 for an already cancelled reservation without releasing seats again", async () => {
+    configureCancellation({ status: "CANCELLED" });
+
+    const response = await request(app).post(path);
+
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({
+      code: "NOT_FOUND",
+      error: "Reservation not found or already cancelled",
+    });
+    expect(clientQuery).toHaveBeenCalledWith(
+      expect.stringContaining("mr.status = 'CONFIRMED'"),
+      [reservation.id],
+    );
+    expectNoCancellationWrites();
+  });
+
+  it.each(["UPDATE meal_reservation", "DELETE FROM reservation_table"])(
+    "rolls back and releases the connection when %s fails",
+    async (failedStatement) => {
+      const consoleError = jest
+        .spyOn(console, "error")
+        .mockImplementation(() => undefined);
+      try {
+        configureCancellation({ failedStatement });
+
+        const response = await request(app).post(path);
+
+        expect(response.status).toBe(500);
+        expect(response.body).toEqual({
+          code: "INTERNAL_SERVER_ERROR",
+          error: "Unable to cancel the reservation.",
+        });
+        expect(clientQuery).toHaveBeenCalledWith("BEGIN");
+        expect(clientQuery).toHaveBeenCalledWith("ROLLBACK");
+        expect(clientQuery).not.toHaveBeenCalledWith("COMMIT");
+        expect(release).toHaveBeenCalledTimes(1);
+      } finally {
+        consoleError.mockRestore();
+      }
+    },
+  );
+
+  it("returns 500 without attempting a transaction when acquiring a connection fails", async () => {
+    const consoleError = jest
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+    try {
+      configureCancellation();
+      connectSpy.mockImplementationOnce(() =>
+        Promise.reject(new Error("Database connection unavailable")),
+      );
+
+      const response = await request(app).post(path);
+
+      expect(response.status).toBe(500);
+      expect(response.body.code).toBe("INTERNAL_SERVER_ERROR");
+      expect(clientQuery).not.toHaveBeenCalled();
+      expect(release).not.toHaveBeenCalled();
+    } finally {
+      consoleError.mockRestore();
+    }
+  });
+
+  it("still releases the connection and reports the cancellation failure when rollback fails", async () => {
+    const consoleError = jest
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+    try {
+      configureCancellation({
+        failedStatement: "DELETE FROM reservation_table",
+        rollbackFails: true,
+      });
+
+      const response = await request(app).post(path);
+
+      expect(response.status).toBe(500);
+      expect(response.body).toEqual({
+        code: "INTERNAL_SERVER_ERROR",
+        error: "Unable to cancel the reservation.",
+      });
+      expect(clientQuery).toHaveBeenCalledWith("ROLLBACK");
+      expect(clientQuery).not.toHaveBeenCalledWith("COMMIT");
+      expect(consoleError).toHaveBeenCalledWith(
+        "Failed to roll back the reservation transaction:",
+        expect.any(Error),
+      );
+      expect(release).toHaveBeenCalledTimes(1);
+    } finally {
+      consoleError.mockRestore();
+    }
+  });
+});
+
+describe("MH-07 Employee reservation time constraint & temporary hiker", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (pool.connect as jest.Mock).mockResolvedValue({
+      query: clientQuery,
+      release: jest.fn(),
+    });
+  });
+
+  it("allows EMPLOYEE to book a slot less than 2 hours ahead and skips email for temporary hiker", async () => {
+    const soon = new Date(Date.now() + 30 * 60 * 1000);
+    const soonDate = soon.toISOString().slice(0, 10);
+    const soonTime = `${soon.toISOString().slice(11, 16)}:00`;
+
+    // 1. UserController/ReservationController: employee user lookup
+    poolQuery
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            id: "emp-1",
+            firebase_uid: "test-uid",
+            name: "Emp",
+            email: "emp@hut.com",
+            role: "EMPLOYEE",
+            surname: null,
+            mobile_number: null,
+            notes: null,
+            emergency_contact: null,
+          },
+        ],
+      } as never)
+      // 2. Temporary hiker lookup for confirmation email
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            id: hikerId,
+            firebase_uid: "temp-123",
+            name: "WalkIn",
+            surname: "",
+            email: "temp-123@temporary.local",
+            mobile_number: "",
+            notes: null,
+            emergency_contact: null,
+            role: "HIKER",
+          },
+        ],
+      } as never);
+
+    clientQuery
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            id: slotId,
+            date: soonDate,
+            starts_at: soonTime,
+            ends_at: "23:59:00",
+          },
+        ],
+      })
+      .mockResolvedValueOnce({ rows: [] }) // dupCheck
+      .mockResolvedValueOnce({ rows: [] }) // BEGIN
+      .mockResolvedValueOnce({ rows: [] }) // FOR UPDATE
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            dining_table_id: tableId,
+            table_number: 1,
+            capacity: 4,
+            booked: 0,
+            free: 4,
+          },
+        ],
+      })
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            id: reservation.id,
+            hiker_id: hikerId,
+            meal_slot_id: slotId,
+            party_size: 2,
+            status: "CONFIRMED",
+            preferences: null,
+            created_at: new Date().toISOString(),
+          },
+        ],
+      })
+      .mockResolvedValueOnce({ rows: [] }) // insert reservation_table
+      .mockResolvedValueOnce({ rows: [] }); // COMMIT
+
+    const response = await request(app)
+      .post("/api/v1/reservations")
+      .send({ hiker_id: hikerId, meal_slot_id: slotId, party_size: 2 });
+
+    expect(response.status).toBe(201);
+    expect(sendReservationConfirmation).not.toHaveBeenCalled();
+  });
+
+  it("rejects EMPLOYEE booking when slot has already started", async () => {
+    const past = new Date(Date.now() - 10 * 60 * 1000);
+    const pastDate = past.toISOString().slice(0, 10);
+    const pastTime = `${past.toISOString().slice(11, 16)}:00`;
+
+    poolQuery.mockResolvedValueOnce({
+      rows: [
+        {
+          id: "emp-1",
+          firebase_uid: "test-uid",
+          name: "Emp",
+          email: "emp@hut.com",
+          role: "EMPLOYEE",
+          surname: null,
+          mobile_number: null,
+          notes: null,
+          emergency_contact: null,
+        },
+      ],
+    } as never);
+
+    clientQuery.mockResolvedValueOnce({
+      rows: [
+        {
+          id: slotId,
+          date: pastDate,
+          starts_at: pastTime,
+          ends_at: "23:59:00",
+        },
+      ],
+    });
+
+    const response = await request(app)
+      .post("/api/v1/reservations")
+      .send({ hiker_id: hikerId, meal_slot_id: slotId, party_size: 2 });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error).toBe(
+      "Reservations cannot be made after the beginning of the time slot",
+    );
+  });
+
+  it("skips update email when updating a reservation for a temporary hiker", async () => {
+    const existingAssignedTables = [
+      { dining_table_id: tableId, table_number: 1, seats_assigned: 2 },
+    ];
+    poolQuery
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            id: "emp-1",
+            firebase_uid: "test-uid",
+            name: "Emp",
+            email: "emp@hut.com",
+            role: "EMPLOYEE",
+            surname: null,
+            mobile_number: null,
+            notes: null,
+            emergency_contact: null,
+          },
+        ],
+      } as never)
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            ...reservationRow,
+            ...slotTimes,
+            allergens: [],
+            tables: existingAssignedTables,
+          },
+        ],
+      } as never)
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            id: hikerId,
+            firebase_uid: "temp-123",
+            name: "WalkIn",
+            surname: "",
+            email: "temp-123@temporary.local",
+            mobile_number: "",
+            notes: null,
+            emergency_contact: null,
+            role: "HIKER",
+          },
+        ],
+      } as never);
+
+    clientQuery.mockImplementation(
+      async (sql: string, params: unknown[] = []) => {
+        if (sql.includes("SELECT mr.*")) {
+          return { rows: [{ ...reservationRow, ...slotTimes }] };
+        }
+        if (sql.includes("FROM meal_reservation_allergens")) {
+          return { rows: [] };
+        }
+        if (sql.includes("FROM reservation_table rt")) {
+          return { rows: existingAssignedTables };
+        }
+        if (sql.includes("UPDATE meal_reservation")) {
+          return {
+            rows: [
+              {
+                ...reservationRow,
+                party_size: params[0],
+                preferences: params[1],
+                meal_slot_id: params[3],
+              },
+            ],
+          };
+        }
+        return { rows: [] };
+      },
+    );
+
+    const response = await request(app)
+      .patch(`/api/v1/reservations/${reservation.id}`)
+      .send({ preferences: "Outdoor table" });
+
+    expect(response.status).toBe(200);
+    expect(sendReservationUpdate).not.toHaveBeenCalled();
   });
 });

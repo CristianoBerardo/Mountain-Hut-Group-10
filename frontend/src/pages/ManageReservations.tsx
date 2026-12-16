@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
+import { Trash2 } from "lucide-react";
 import {
+  cancelReservation,
   getReservationsByHiker,
   updateReservation,
 } from "../api/reservationAPI";
@@ -67,6 +69,13 @@ function isModifiable(reservation: ReservationDTO): boolean {
   return (
     reservation.status === "CONFIRMED" &&
     Date.parse(reservation.starts_at) - Date.now() >= MODIFICATION_WINDOW_MS
+  );
+}
+// no constraints required, we only check that the reservation is confirmed and that the start time is in the future
+function isCancellable(reservation: ReservationDTO): boolean {
+  return (
+    reservation.status === "CONFIRMED" &&
+    Date.parse(reservation.starts_at) - Date.now() >= 0
   );
 }
 
@@ -152,7 +161,24 @@ function ManageReservations() {
   const [formError, setFormError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [saving, setSaving] = useState(false);
+  const [pendingSaveReservationId, setPendingSaveReservationId] = useState<
+    string | null
+  >(null);
+  const [pendingAllergenGroupRemoval, setPendingAllergenGroupRemoval] =
+    useState<number | null>(null);
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const [cancelError, setCancelError] = useState("");
+  const [reservationToCancel, setReservationToCancel] =
+    useState<ReservationDTO | null>(null);
+  const [openAllergenPicker, setOpenAllergenPicker] = useState<number | null>(
+    null,
+  );
   const editDialogRef = useRef<HTMLDialogElement>(null);
+  const cancelDialogRef = useRef<HTMLDialogElement>(null);
+  const allergenPickerRef = useRef<HTMLDialogElement>(null);
+  const successDialogRef = useRef<HTMLDialogElement>(null);
+  const saveConfirmationDialogRef = useRef<HTMLDialogElement>(null);
+  const allergenGroupRemovalDialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
     let active = true;
@@ -229,8 +255,51 @@ function ManageReservations() {
     if (!editingId && dialog.open) dialog.close();
   }, [editingId]);
 
+  useEffect(() => {
+    const dialog = cancelDialogRef.current;
+    if (!dialog) return;
+
+    if (reservationToCancel && !dialog.open) dialog.showModal();
+    if (!reservationToCancel && dialog.open) dialog.close();
+  }, [reservationToCancel]);
+
+  useEffect(() => {
+    const dialog = allergenPickerRef.current;
+    if (!dialog) return;
+
+    if (openAllergenPicker !== null && !dialog.open) dialog.showModal();
+    if (openAllergenPicker === null && dialog.open) dialog.close();
+  }, [openAllergenPicker]);
+
+  useEffect(() => {
+    const dialog = successDialogRef.current;
+    if (!dialog) return;
+
+    if (successMessage && !dialog.open) dialog.showModal();
+    if (!successMessage && dialog.open) dialog.close();
+  }, [successMessage]);
+
+  useEffect(() => {
+    const dialog = saveConfirmationDialogRef.current;
+    if (!dialog) return;
+
+    if (pendingSaveReservationId && !dialog.open) dialog.showModal();
+    if (!pendingSaveReservationId && dialog.open) dialog.close();
+  }, [pendingSaveReservationId]);
+
+  useEffect(() => {
+    const dialog = allergenGroupRemovalDialogRef.current;
+    if (!dialog) return;
+
+    if (pendingAllergenGroupRemoval !== null && !dialog.open) {
+      dialog.showModal();
+    }
+    if (pendingAllergenGroupRemoval === null && dialog.open) dialog.close();
+  }, [pendingAllergenGroupRemoval]);
+
   function startEditing(reservation: ReservationDTO) {
     setEditingId(reservation.id);
+    setOpenAllergenPicker(null);
     setSelectedDate(reservation.starts_at.slice(0, 10));
     setDraft({
       meal_slot_id: reservation.meal_slot_id,
@@ -246,10 +315,14 @@ function ManageReservations() {
   }
 
   function stopEditing() {
+    window.scrollTo({ top: 0, behavior: "auto" });
     setEditingId(null);
+    setPendingSaveReservationId(null);
+    setPendingAllergenGroupRemoval(null);
     setSelectedDate("");
     setDraft(null);
     setFormError("");
+    setOpenAllergenPicker(null);
   }
 
   function updateAllergenGroup(
@@ -259,11 +332,11 @@ function ManageReservations() {
     setDraft((current) =>
       current
         ? {
-            ...current,
-            allergens: current.allergens.map((group, groupIndex) =>
-              groupIndex === index ? update(group) : group,
-            ),
-          }
+          ...current,
+          allergens: current.allergens.map((group, groupIndex) =>
+            groupIndex === index ? update(group) : group,
+          ),
+        }
         : current,
     );
     setFormError("");
@@ -273,12 +346,12 @@ function ManageReservations() {
     setDraft((current) =>
       current
         ? {
-            ...current,
-            allergens: [
-              ...current.allergens,
-              { people_count: 1, allergens: [] },
-            ],
-          }
+          ...current,
+          allergens: [
+            ...current.allergens,
+            { people_count: 1, allergens: [] },
+          ],
+        }
         : current,
     );
     setFormError("");
@@ -288,17 +361,31 @@ function ManageReservations() {
     setDraft((current) =>
       current
         ? {
-            ...current,
-            allergens: current.allergens.filter(
-              (_, groupIndex) => groupIndex !== index,
-            ),
-          }
+          ...current,
+          allergens: current.allergens.filter(
+            (_, groupIndex) => groupIndex !== index,
+          ),
+        }
         : current,
+    );
+    setOpenAllergenPicker((current) =>
+      current === index
+        ? null
+        : current !== null && current > index
+          ? current - 1
+          : current,
     );
     setFormError("");
   }
 
-  async function saveChanges(
+  function confirmRemoveAllergenGroup() {
+    if (pendingAllergenGroupRemoval === null) return;
+
+    removeAllergenGroup(pendingAllergenGroupRemoval);
+    setPendingAllergenGroupRemoval(null);
+  }
+
+  function saveChanges(
     event: FormEvent<HTMLFormElement>,
     reservationId: string,
   ) {
@@ -349,6 +436,22 @@ function ManageReservations() {
       }
     }
 
+    setPendingSaveReservationId(reservationId);
+  }
+
+  async function confirmSaveChanges() {
+    const reservationId = pendingSaveReservationId;
+    if (!reservationId || saving) return;
+
+    if (!draft) {
+      setPendingSaveReservationId(null);
+      setFormError(
+        "Your reservation changes are no longer available. Please try again.",
+      );
+      return;
+    }
+
+    setPendingSaveReservationId(null);
     setSaving(true);
     setFormError("");
     setSuccessMessage("");
@@ -372,6 +475,8 @@ function ManageReservations() {
       );
       setEditingId(null);
       setDraft(null);
+      setOpenAllergenPicker(null);
+      window.scrollTo({ top: 0, behavior: "auto" });
       setSuccessMessage("Reservation updated successfully.");
     } catch (error) {
       setFormError(
@@ -397,6 +502,39 @@ function ManageReservations() {
     ...new Set(selectableSlots.map((slot) => slot.date)),
   ];
 
+  async function handleCancelReservation() {
+    if (!reservationToCancel || cancellingId !== null) return;
+
+    const reservationId = reservationToCancel.id;
+    setCancellingId(reservationId);
+    setCancelError("");
+    setSuccessMessage("");
+
+    try {
+      const result = await cancelReservation(reservationId);
+      // state update to reflect the cancellation without needing to reload the reservations
+      setReservations((current) =>
+        current.map((reservation) =>
+          reservation.id === reservationId
+            ? { ...reservation, status: "CANCELLED" }
+            : reservation,
+        ),
+      );
+      setSuccessMessage(
+        result.message || "Reservation cancelled successfully.",
+      );
+      setReservationToCancel(null);
+    } catch (error) {
+      setCancelError(
+        error instanceof Error
+          ? error.message
+          : "Your reservation could not be cancelled. Please try again.",
+      );
+    } finally {
+      setCancellingId(null);
+    }
+  }
+
   return (
     <div className="reservations-page">
       <Navbar />
@@ -415,6 +553,11 @@ function ManageReservations() {
             {successMessage}
           </p>
         )}
+        {cancelError && !reservationToCancel && (
+          <p className="client-error" role="alert">
+            {cancelError}
+          </p>
+        )}
         {loading && <p className="reservations-empty">Loading reservations…</p>}
         {!loading && !loadError && visibleReservations.length === 0 && (
           <p className="reservations-empty">
@@ -425,6 +568,7 @@ function ManageReservations() {
         <div className="reservations-list">
           {visibleReservations.map((reservation) => {
             const editable = isModifiable(reservation);
+            const cancellable = isCancellable(reservation);
             const isEditing = editingId === reservation.id;
             const hasChanges =
               isEditing &&
@@ -435,58 +579,87 @@ function ManageReservations() {
             );
 
             return (
-              <article className="reservation-card" key={reservation.id}>
-                <div className="reservation-card-heading">
+              <article
+                className="reservation-card"
+                key={reservation.id}
+                data-status={reservation.status}
+              >
+                <div className="reservation-card-content">
                   <div className="reservation-date-time">
                     <h2>{formatReservationDate(reservation.starts_at)}</h2>
                     <p className="reservation-time">
                       {formatReservationTime(reservation.starts_at)} –{" "}
                       {formatReservationTime(reservation.ends_at)}
                     </p>
+                    <span
+                      className={`reservation-status reservation-status--${reservation.status.toLowerCase()}`}
+                      role="status"
+                    >
+                      {reservation.status}
+                    </span>
                   </div>
-                  {!isEditing &&
-                    (editable ? (
-                      <button
-                        type="button"
-                        className="reservation-edit-button reservation-header-action"
-                        onClick={() => startEditing(reservation)}
-                      >
-                        Edit reservation
-                      </button>
-                    ) : (
-                      <p className="reservations-field-hint reservation-edit-unavailable reservation-header-action">
-                        {reservation.status !== "CONFIRMED"
-                          ? "This reservation can no longer be changed."
-                          : `Changes close ${MODIFICATION_NOTICE_HOURS} hours before the meal.`}
-                      </p>
-                    ))}
-                </div>
+                  <div className="reservation-card-details">
+                    <div className="reservation-card-actions">
+                      {!isEditing &&
+                        (editable ? (
+                          <button
+                            type="button"
+                            className="reservation-edit-button"
+                            onClick={() => startEditing(reservation)}
+                          >
+                            Edit reservation
+                          </button>
+                        ) : (
+                          <p className="reservations-field-hint reservation-edit-unavailable">
+                            {reservation.status !== "CONFIRMED"
+                              ? "This reservation can no longer be changed."
+                              : `Changes close ${MODIFICATION_NOTICE_HOURS} hours before the meal.`}
+                          </p>
+                        ))
+                      }
+                      {!isEditing && cancellable && (
+                        <button
+                          type="button"
+                          className="reservation-cancel-button"
+                          disabled={cancellingId !== null}
+                          onClick={() => {
+                            setCancelError("");
+                            setReservationToCancel(reservation);
+                          }}
+                        >
+                          <Trash2 size={16} aria-hidden="true" />
+                          Cancel reservation
+                        </button>
+                      )}
+                    </div>
 
-                <dl className="reservation-summary">
-                  <div>
-                    <dt>Party size</dt>
-                    <dd>{reservation.party_size}</dd>
+                    <dl className="reservation-summary">
+                      <div>
+                        <dt>Party size</dt>
+                        <dd>{reservation.party_size}</dd>
+                      </div>
+                      <div>
+                        <dt>Allergen groups</dt>
+                        <dd>
+                          {(reservation.allergens ?? []).length
+                            ? (reservation.allergens ?? [])
+                              .map(
+                                (group) =>
+                                  `${group.people_count}: ${group.allergens
+                                    .map((allergen) => ALLERGEN_LABELS[allergen])
+                                    .join(", ")}`,
+                              )
+                              .join("; ")
+                            : "None"}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>Other requirements</dt>
+                        <dd>{reservation.preferences || "None"}</dd>
+                      </div>
+                    </dl>
                   </div>
-                  <div>
-                    <dt>Allergen groups</dt>
-                    <dd>
-                      {(reservation.allergens ?? []).length
-                        ? (reservation.allergens ?? [])
-                            .map(
-                              (group) =>
-                                `${group.people_count}: ${group.allergens
-                                  .map((allergen) => ALLERGEN_LABELS[allergen])
-                                  .join(", ")}`,
-                            )
-                            .join("; ")
-                        : "None"}
-                    </dd>
-                  </div>
-                  <div className="reservation-preferences">
-                    <dt>Other requirements</dt>
-                    <dd>{reservation.preferences || "None"}</dd>
-                  </div>
-                </dl>
+                </div>
 
                 {isEditing && draft ? (
                   <dialog
@@ -506,12 +679,14 @@ function ManageReservations() {
                     }}
                   >
                     <div className="reservation-edit-dialog-content">
-                      <h2 id="reservation-edit-title">Edit reservation</h2>
-                      <p className="reservation-edit-dialog-date">
-                        {formatReservationDate(reservation.starts_at)} ·{" "}
-                        {formatReservationTime(reservation.starts_at)} –{" "}
-                        {formatReservationTime(reservation.ends_at)}
-                      </p>
+                      <header className="reservation-edit-dialog-header">
+                        <h2 id="reservation-edit-title">Edit reservation</h2>
+                        <p className="reservation-edit-dialog-date">
+                          {formatReservationDate(reservation.starts_at)} ·{" "}
+                          {formatReservationTime(reservation.starts_at)} –{" "}
+                          {formatReservationTime(reservation.ends_at)}
+                        </p>
+                      </header>
                       <form
                         className="reservation-editor"
                         onSubmit={(event) => saveChanges(event, reservation.id)}
@@ -536,20 +711,20 @@ function ManageReservations() {
                                     const firstAvailable = slotsForDate.find(
                                       (slot) =>
                                         slot.available_seats +
-                                          (slot.meal_slot_id ===
+                                        (slot.meal_slot_id ===
                                           reservation.meal_slot_id
-                                            ? reservation.party_size
-                                            : 0) >=
+                                          ? reservation.party_size
+                                          : 0) >=
                                         draft.party_size,
                                     );
                                     setDraft((current) =>
                                       current
                                         ? {
-                                            ...current,
-                                            meal_slot_id:
-                                              firstAvailable?.meal_slot_id ??
-                                              "",
-                                          }
+                                          ...current,
+                                          meal_slot_id:
+                                            firstAvailable?.meal_slot_id ??
+                                            "",
+                                        }
                                         : current,
                                     );
                                     setFormError("");
@@ -574,7 +749,7 @@ function ManageReservations() {
                               </label>
 
                               <label className="client-field">
-                                <span>New time</span>
+                                <span>New time *</span>
                                 <select
                                   value={draft.meal_slot_id}
                                   onChange={(event) => {
@@ -596,7 +771,7 @@ function ManageReservations() {
                                     const seatsAvailable =
                                       slot.available_seats +
                                       (slot.meal_slot_id ===
-                                      reservation.meal_slot_id
+                                        reservation.meal_slot_id
                                         ? reservation.party_size
                                         : 0);
                                     const canFitParty =
@@ -621,122 +796,302 @@ function ManageReservations() {
                                     No bookable meal times on this date.
                                   </small>
                                 )}
+                                <p className="reservations-field-hint reservation-availability-hint">
+                                  * Available times must be at least 2 hours ahead.
+                                </p>
                               </label>
                             </div>
-                            <p className="reservations-field-hint">
-                              Available times must be at least 2 hours ahead.
-                              Availability is checked again when you save.
-                            </p>
                           </>
                         )}
 
-                        <label className="client-field">
-                          <span>Party size</span>
-                          <input
-                            type="number"
-                            min={1}
-                            step={1}
-                            value={draft.party_size}
-                            onChange={(event) => {
-                              setDraft({
-                                ...draft,
-                                party_size: Number(event.target.value),
-                              });
-                              setFormError("");
-                            }}
-                            required
-                          />
-                        </label>
+                        <div className="client-field reservation-party-size-field">
+                          <span>Party size </span>
+                          <div className="reservation-party-size-control">
+                            <button
+                              type="button"
+                              aria-label="Decrease party size"
+                              disabled={draft.party_size <= 1}
+                              onClick={() => {
+                                setDraft({
+                                  ...draft,
+                                  party_size: Math.max(1, draft.party_size - 1),
+                                });
+                                setFormError("");
+                              }}
+                            >
+                              -
+                            </button>
+                            <input
+                              type="number"
+                              aria-label="Party size"
+                              min={1}
+                              step={1}
+                              value={draft.party_size}
+                              onChange={(event) => {
+                                setDraft({
+                                  ...draft,
+                                  party_size: Number(event.target.value),
+                                });
+                                setFormError("");
+                              }}
+                              required
+                            />
+                            <button
+                              type="button"
+                              aria-label="Increase party size"
+                              onClick={() => {
+                                setDraft({
+                                  ...draft,
+                                  party_size: draft.party_size + 1,
+                                });
+                                setFormError("");
+                              }}
+                            >
+                              +
+                            </button>
+                          </div>
+                        </div>
 
                         <fieldset className="reservation-allergen-groups">
                           <legend>Allergens</legend>
-                          <p className="reservations-field-hint">
-                            Group people who share the same allergens. The total
-                            number of people in these groups must not exceed the
-                            party size.
-                          </p>
-                          {draft.allergens.map((group, index) => (
-                            <fieldset
-                              className="reservation-allergen-group"
-                              key={index}
-                            >
-                              <legend>Group {index + 1}</legend>
-                              <label className="client-field">
-                                <span>Number of people</span>
-                                <input
-                                  type="number"
-                                  min={1}
-                                  max={draft.party_size}
-                                  step={1}
-                                  value={group.people_count}
-                                  onChange={(event) =>
-                                    updateAllergenGroup(index, (current) => ({
-                                      ...current,
-                                      people_count: Number(event.target.value),
-                                    }))
-                                  }
-                                  required
-                                />
-                              </label>
-                              <div className="reservation-allergen-options">
-                                {Object.values(AllergenType).map((allergen) => (
-                                  <label key={allergen}>
+                          <div className="reservation-allergen-list">
+                            {draft.allergens.map((group, index) => (
+                              <fieldset
+                                className="reservation-allergen-group"
+                                key={index}
+                              >
+                                <span className="reservation-allergen-group-title">
+                                  Group {index + 1}
+                                </span>
+                                <button
+                                  type="button"
+                                  className="reservation-remove-button"
+                                  onClick={() => {
+                                    if (group.allergens.length === 0) {
+                                      removeAllergenGroup(index);
+                                    } else {
+                                      setPendingAllergenGroupRemoval(index);
+                                    }
+                                  }}
+                                >
+                                  Remove group
+                                </button>
+                                <div className="client-field reservation-allergen-count">
+                                  <span>Number of people</span>
+                                  <div className="reservation-party-size-control">
+                                    <button
+                                      type="button"
+                                      aria-label={`Decrease people in group ${index + 1}`}
+                                      disabled={group.people_count <= 1}
+                                      onClick={() =>
+                                        updateAllergenGroup(
+                                          index,
+                                          (current) => ({
+                                            ...current,
+                                            people_count: Math.max(
+                                              1,
+                                              current.people_count - 1,
+                                            ),
+                                          }),
+                                        )
+                                      }
+                                    >
+                                      -
+                                    </button>
                                     <input
-                                      type="checkbox"
-                                      checked={group.allergens.includes(
-                                        allergen,
-                                      )}
+                                      type="number"
+                                      aria-label={`People in group ${index + 1}`}
+                                      min={1}
+                                      max={draft.party_size}
+                                      step={1}
+                                      value={group.people_count}
                                       onChange={(event) =>
                                         updateAllergenGroup(
                                           index,
                                           (current) => ({
                                             ...current,
-                                            allergens: event.target.checked
-                                              ? [...current.allergens, allergen]
-                                              : current.allergens.filter(
-                                                  (item) => item !== allergen,
-                                                ),
+                                            people_count: Number(
+                                              event.target.value,
+                                            ),
                                           }),
                                         )
                                       }
+                                      required
                                     />
-                                    {ALLERGEN_LABELS[allergen]}
-                                  </label>
-                                ))}
-                              </div>
-                              <button
-                                type="button"
-                                className="reservation-text-button"
-                                onClick={() => removeAllergenGroup(index)}
-                              >
-                                Remove group
-                              </button>
-                            </fieldset>
-                          ))}
+                                    <button
+                                      type="button"
+                                      aria-label={`Increase people in group ${index + 1}`}
+                                      disabled={
+                                        group.people_count >= draft.party_size
+                                      }
+                                      onClick={() =>
+                                        updateAllergenGroup(
+                                          index,
+                                          (current) => ({
+                                            ...current,
+                                            people_count: Math.min(
+                                              draft.party_size,
+                                              current.people_count + 1,
+                                            ),
+                                          }),
+                                        )
+                                      }
+                                    >
+                                      +
+                                    </button>
+                                  </div>
+                                </div>
+                                <div className="reservation-selected-allergens">
+                                  {group.allergens.length > 0 ? (
+                                    group.allergens.map((allergen) => (
+                                      <span
+                                        className="reservation-allergen-tag"
+                                        key={allergen}
+                                      >
+                                        {ALLERGEN_LABELS[allergen]}
+                                        <button
+                                          type="button"
+                                          aria-label={`Remove ${ALLERGEN_LABELS[allergen]}`}
+                                          onClick={() =>
+                                            updateAllergenGroup(
+                                              index,
+                                              (current) => ({
+                                                ...current,
+                                                allergens:
+                                                  current.allergens.filter(
+                                                    (item) =>
+                                                      item !== allergen,
+                                                  ),
+                                              }),
+                                            )
+                                          }
+                                        >
+                                          ×
+                                        </button>
+                                      </span>
+                                    ))
+                                  ) : (
+                                    <span className="reservations-field-hint">
+                                      No allergens selected
+                                    </span>
+                                  )}
+                                  <button
+                                    type="button"
+                                    className="reservation-add-allergen-picker-button"
+                                    aria-label={
+                                      openAllergenPicker === index
+                                        ? "Close allergen options"
+                                        : "Add allergens"
+                                    }
+                                    aria-expanded={
+                                      openAllergenPicker === index
+                                    }
+                                    onClick={() =>
+                                      setOpenAllergenPicker((current) =>
+                                        current === index ? null : index,
+                                      )
+                                    }
+                                  >
+                                    {openAllergenPicker === index ? "×" : "+"}
+                                  </button>
+                                </div>
+                                {openAllergenPicker === index && (
+                                  <dialog
+                                    ref={allergenPickerRef}
+                                    className="reservation-allergen-picker"
+                                    aria-labelledby="allergen-picker-title"
+                                    onClose={() => setOpenAllergenPicker(null)}
+                                    onCancel={(event) => {
+                                      event.preventDefault();
+                                      setOpenAllergenPicker(null);
+                                    }}
+                                    onClick={(event) => {
+                                      if (event.target === event.currentTarget) {
+                                        setOpenAllergenPicker(null);
+                                      }
+                                    }}
+                                  >
+                                    <div className="reservation-allergen-picker-content">
+                                      <div className="reservation-allergen-picker-header">
+                                        <h3 id="allergen-picker-title">
+                                          Add allergen to group {index + 1}
+                                        </h3>
+                                        <button
+                                          type="button"
+                                          aria-label="Close allergen selection"
+                                          onClick={() =>
+                                            setOpenAllergenPicker(null)
+                                          }
+                                        >
+                                          ×
+                                        </button>
+                                      </div>
+                                      <div className="reservation-allergen-picker-options">
+                                        {Object.values(AllergenType)
+                                          .filter(
+                                            (allergen) =>
+                                              !group.allergens.includes(
+                                                allergen,
+                                              ),
+                                          )
+                                          .map((allergen) => (
+                                            <button
+                                              type="button"
+                                              key={allergen}
+                                              onClick={() => {
+                                                updateAllergenGroup(
+                                                  index,
+                                                  (current) => ({
+                                                    ...current,
+                                                    allergens: [
+                                                      ...current.allergens,
+                                                      allergen,
+                                                    ],
+                                                  }),
+                                                );
+                                                setOpenAllergenPicker(null);
+                                              }}
+                                            >
+                                              {ALLERGEN_LABELS[allergen]}
+                                            </button>
+                                          ))}
+                                      </div>
+                                    </div>
+                                  </dialog>
+                                )}
+                              </fieldset>
+                            ))}
+                          </div>
                           <button
                             type="button"
                             className="reservation-add-allergen-button"
                             onClick={addAllergenGroup}
                           >
-                            + Allergen
+                            + Allergen group
                           </button>
                         </fieldset>
 
-                        <label className="client-field">
-                          <span>Other requirements</span>
-                          <textarea
-                            value={draft.preferences}
-                            onChange={(event) => {
-                              setDraft({
-                                ...draft,
-                                preferences: event.target.value,
-                              });
-                              setFormError("");
-                            }}
-                            rows={3}
-                            placeholder="Dietary preferences or other requests"
-                          />
-                        </label>
+                        <fieldset className="reservation-preferences-section">
+                          <legend>Other requirements</legend>
+                          <label className="reservation-preferences-field">
+                            <span className="reservation-preferences-label">
+                              Requirements
+                            </span>
+                            <textarea
+                              id="reservation-preferences"
+                              value={draft.preferences}
+                              onChange={(event) => {
+                                setDraft({
+                                  ...draft,
+                                  preferences: event.target.value,
+                                });
+                                setFormError("");
+                              }}
+                              rows={2}
+                              placeholder="Dietary preferences or other requests"
+                            />
+                          </label>
+                        </fieldset>
 
                         {formError && (
                           <p className="client-error" role="alert">
@@ -772,6 +1127,164 @@ function ManageReservations() {
           })}
         </div>
       </main>
+      <dialog
+        ref={cancelDialogRef}
+        className="reservation-cancel-dialog"
+        aria-labelledby="reservation-cancel-title"
+        aria-describedby="reservation-cancel-message"
+        onClose={() => setReservationToCancel(null)}
+        onCancel={(event) => {
+          if (cancellingId !== null) event.preventDefault();
+        }}
+      >
+        <div className="reservation-cancel-dialog-content">
+          <h2 id="reservation-cancel-title">Cancel reservation?</h2>
+          <p id="reservation-cancel-message">
+            Are you sure you want to cancel this reservation? This action cannot
+            be undone.
+          </p>
+          {reservationToCancel && (
+            <dl className="reservation-cancel-summary">
+              <div className="reservation-cancel-summary-date">
+                <dt>Date</dt>
+                <dd>{formatReservationDate(reservationToCancel.starts_at)}</dd>
+              </div>
+              <div>
+                <dt>Time</dt>
+                <dd>
+                  {formatReservationTime(reservationToCancel.starts_at)} -{" "}
+                  {formatReservationTime(reservationToCancel.ends_at)}
+                </dd>
+              </div>
+              <div>
+                <dt>Party size</dt>
+                <dd>{reservationToCancel.party_size}</dd>
+              </div>
+            </dl>
+          )}
+          {cancelError && (
+            <p className="client-error" role="alert">
+              {cancelError}
+            </p>
+          )}
+          <div className="reservation-cancel-dialog-actions">
+            <button
+              type="button"
+              className="reservation-secondary-button"
+              autoFocus
+              disabled={cancellingId !== null}
+              onClick={() => setReservationToCancel(null)}
+            >
+              Keep reservation
+            </button>
+            <button
+              type="button"
+              className="reservation-cancel-button"
+              disabled={cancellingId !== null || !reservationToCancel}
+              onClick={handleCancelReservation}
+            >
+              {cancellingId !== null ? "Cancelling..." : "Cancel reservation"}
+            </button>
+          </div>
+        </div>
+      </dialog>
+      <dialog
+        ref={successDialogRef}
+        className="reservation-success-dialog"
+        aria-labelledby="reservation-success-title"
+        aria-describedby="reservation-success-message"
+        onClose={() => setSuccessMessage("")}
+      >
+        <div className="reservation-success-content" role="status">
+          <div className="reservation-success-icon" aria-hidden="true">
+            ✓
+          </div>
+          <h2 id="reservation-success-title">Success</h2>
+          <p id="reservation-success-message">{successMessage}</p>
+          <button
+            type="button"
+            className="client-button"
+            onClick={() => setSuccessMessage("")}
+          >
+            Continue
+          </button>
+        </div>
+      </dialog>
+      <dialog
+        ref={saveConfirmationDialogRef}
+        className="reservation-confirmation-dialog"
+        aria-labelledby="reservation-save-confirmation-title"
+        aria-describedby="reservation-save-confirmation-message"
+        onClose={() => setPendingSaveReservationId(null)}
+      >
+        <div className="reservation-confirmation-content">
+          <div className="reservation-confirmation-icon" aria-hidden="true">
+            ?
+          </div>
+          <h2 id="reservation-save-confirmation-title">
+            Save reservation changes?
+          </h2>
+          <p id="reservation-save-confirmation-message">
+            Are you sure you want to save these changes?
+          </p>
+          <div className="reservation-confirmation-actions">
+            <button
+              type="button"
+              className="reservation-secondary-button"
+              autoFocus
+              onClick={() => setPendingSaveReservationId(null)}
+            >
+              Go back
+            </button>
+            <button
+              type="button"
+              className="client-button"
+              onClick={confirmSaveChanges}
+              disabled={saving}
+            >
+              {saving ? "Saving…" : "Save changes"}
+            </button>
+          </div>
+        </div>
+      </dialog>
+      <dialog
+        ref={allergenGroupRemovalDialogRef}
+        className="reservation-confirmation-dialog"
+        aria-labelledby="allergen-group-removal-title"
+        aria-describedby="allergen-group-removal-message"
+        onClose={() => setPendingAllergenGroupRemoval(null)}
+      >
+        <div className="reservation-confirmation-content">
+          <div
+            className="reservation-confirmation-icon reservation-confirmation-icon-danger"
+            aria-hidden="true"
+          >
+            !
+          </div>
+          <h2 id="allergen-group-removal-title">Remove allergen group?</h2>
+          <p id="allergen-group-removal-message">
+            Are you sure you want to remove it? Its people
+            count and selected allergens will be removed.
+          </p>
+          <div className="reservation-confirmation-actions">
+            <button
+              type="button"
+              className="reservation-secondary-button"
+              autoFocus
+              onClick={() => setPendingAllergenGroupRemoval(null)}
+            >
+              Keep
+            </button>
+            <button
+              type="button"
+              className="reservation-remove-button"
+              onClick={confirmRemoveAllergenGroup}
+            >
+              Remove
+            </button>
+          </div>
+        </div>
+      </dialog>
     </div>
   );
 }

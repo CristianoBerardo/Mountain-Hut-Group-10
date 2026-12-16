@@ -1,15 +1,29 @@
 import { NextFunction, Request, Response } from "express";
+import jwt from "jsonwebtoken";
+import crypto from "node:crypto";
 import { adminAuth } from "../config/firebaseAdmin";
 import {
   AppError,
   InternalServerError,
   InvalidRequestError,
   NotFoundError,
+  PasswordResetRequiredError,
   TokenMissingOrInvalidError,
 } from "../errors/AppError";
 import { UserRepository } from "../repository/UserRepository";
+import { sendPasswordResetEmail } from "../services/emailService";
 import { createHikerDTO, UserDTO } from "../types/UserDTOType";
 import { UserRole } from "../types/UserRole";
+import { requestObject, requiredString } from "../utils/requestValidation";
+
+interface PasswordResetTokenPayload extends jwt.JwtPayload {
+  uid?: unknown;
+  email?: unknown;
+  purpose?: unknown;
+}
+
+const GENERIC_FORGOT_PASSWORD_MESSAGE =
+  "If an account with that email exists, a password reset link has been sent.";
 
 export class AuthController {
   private readonly userRepository: UserRepository;
@@ -26,6 +40,9 @@ export class AuthController {
     try {
       // Authentication is performed once by authenticateToken before this handler.
       const { firebaseUid, token } = this.getAuthenticationContext(req, res);
+      if (res.locals.user?.requirePasswordReset === true) {
+        throw new PasswordResetRequiredError();
+      }
       const user = await this.userRepository.getUserByFirebaseUid({
         firebase_uid: firebaseUid,
       });
@@ -113,6 +130,210 @@ export class AuthController {
         ),
       );
     }
+  }
+
+  async forgotPassword(
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> {
+    try {
+      const body = requestObject(req.body);
+      const email = requiredString(body.email, "email").toLowerCase();
+      if (!/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(email)) {
+        throw new InvalidRequestError("Please provide a valid email address.");
+      }
+
+      try {
+        const jwtSecret = this.getJwtSecret();
+        const userRecord = await adminAuth.getUserByEmail(email);
+
+        const jti = crypto.randomUUID();
+        const existingClaims = userRecord.customClaims ?? {};
+        await adminAuth.setCustomUserClaims(userRecord.uid, {
+          ...existingClaims,
+          resetTokenJti: jti,
+        });
+
+        const resetToken = jwt.sign(
+          {
+            uid: userRecord.uid,
+            email: userRecord.email ?? email,
+            purpose: "password_reset",
+            jti,
+          },
+          jwtSecret,
+          { expiresIn: "24h" },
+        );
+
+        const frontendBaseUrl = this.resolveFrontendBaseUrl(req);
+        const resetUrl = `${frontendBaseUrl}/reset-password?token=${encodeURIComponent(resetToken)}`;
+
+        await sendPasswordResetEmail(userRecord.email ?? email, {
+          name: userRecord.displayName || undefined,
+          resetUrl,
+        });
+      } catch (error) {
+        if (this.isFirebaseUserNotFound(error)) {
+          res.status(200).json({ message: GENERIC_FORGOT_PASSWORD_MESSAGE });
+          return;
+        }
+        throw error;
+      }
+
+      res.status(200).json({ message: GENERIC_FORGOT_PASSWORD_MESSAGE });
+    } catch (error) {
+      if (error instanceof AppError) {
+        next(error);
+        return;
+      }
+
+      console.error("Forgot password failed:", error);
+      next(
+        new InternalServerError(
+          "Unable to process password reset request. Please try again later.",
+        ),
+      );
+    }
+  }
+
+  async resetPassword(
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> {
+    try {
+      const body = requestObject(req.body);
+      const token = requiredString(body.token, "token");
+      if (typeof body.newPassword !== "string" || body.newPassword.length < 6) {
+        throw new InvalidRequestError(
+          "newPassword must be a string with at least 6 characters.",
+        );
+      }
+      const newPassword = body.newPassword;
+
+      const jwtSecret = this.getJwtSecret();
+      const payload = this.verifyPasswordResetToken(token, jwtSecret);
+
+      try {
+        const userRecord = await adminAuth.getUser(payload.uid);
+
+        if (userRecord.customClaims?.resetTokenJti !== payload.jti) {
+          throw new InvalidRequestError(
+            "The password reset link is invalid or has already been used.",
+          );
+        }
+
+        await adminAuth.updateUser(userRecord.uid, { password: newPassword });
+
+        const {
+          resetTokenJti: _removedJti,
+          requirePasswordReset: _removedReset,
+          ...remainingClaims
+        } = userRecord.customClaims ?? {};
+
+        await adminAuth.setCustomUserClaims(userRecord.uid, {
+          ...remainingClaims,
+          requirePasswordReset: false,
+        });
+        await adminAuth.revokeRefreshTokens(userRecord.uid);
+      } catch (error) {
+        if (this.isFirebaseUserNotFound(error)) {
+          throw new InvalidRequestError(
+            "The password reset link is invalid or has expired.",
+          );
+        }
+        throw error;
+      }
+
+      res.status(200).json({ message: "Password updated successfully." });
+    } catch (error) {
+      if (error instanceof AppError) {
+        next(error);
+        return;
+      }
+
+      console.error("Reset password failed:", error);
+      next(
+        new InternalServerError(
+          "Unable to reset password. Please try again later.",
+        ),
+      );
+    }
+  }
+
+  private getJwtSecret(): string {
+    const secret = process.env.JWT_SECRET?.trim();
+    if (!secret) {
+      throw new InternalServerError("JWT_SECRET is not configured.");
+    }
+    return secret;
+  }
+
+  private verifyPasswordResetToken(
+    token: string,
+    jwtSecret: string,
+  ): { uid: string; jti: string } {
+    try {
+      const decoded = jwt.verify(token, jwtSecret);
+      if (
+        typeof decoded !== "object" ||
+        decoded === null ||
+        (decoded as PasswordResetTokenPayload).purpose !== "password_reset" ||
+        typeof (decoded as PasswordResetTokenPayload).uid !== "string" ||
+        typeof (decoded as PasswordResetTokenPayload).jti !== "string"
+      ) {
+        throw new InvalidRequestError(
+          "The password reset link is invalid or has expired.",
+        );
+      }
+      const payload = decoded as PasswordResetTokenPayload;
+      return { uid: payload.uid as string, jti: payload.jti as string };
+    } catch (error) {
+      if (error instanceof AppError) {
+        throw error;
+      }
+      throw new InvalidRequestError(
+        "The password reset link is invalid or has expired.",
+      );
+    }
+  }
+
+  private isFirebaseUserNotFound(error: unknown): boolean {
+    if (typeof error !== "object" || error === null || !("code" in error)) {
+      return false;
+    }
+    return (
+      error.code === "auth/user-not-found" ||
+      error.code === "auth/invalid-email"
+    );
+  }
+
+  private normalizeOrigin(value: string): string {
+    const trimmed = value.trim();
+    let end = trimmed.length;
+    while (end > 0 && trimmed[end - 1] === "/") {
+      end -= 1;
+    }
+    return end === trimmed.length ? trimmed : trimmed.slice(0, end);
+  }
+
+  private resolveFrontendBaseUrl(req: Request): string {
+    const configured = process.env.FRONTEND_URL
+      ? this.normalizeOrigin(process.env.FRONTEND_URL)
+      : "";
+    if (configured) {
+      return configured;
+    }
+    const allowedOrigins = process.env.CORS_ORIGIN
+      ? process.env.CORS_ORIGIN.split(",").map((o) => this.normalizeOrigin(o))
+      : ["http://localhost:5173", "http://localhost:3000"];
+    const rawOrigin = req.get("origin");
+    const origin = rawOrigin ? this.normalizeOrigin(rawOrigin) : undefined;
+    if (origin && allowedOrigins.includes(origin)) {
+      return origin;
+    }
+    return allowedOrigins[0] ?? "http://localhost:5173";
   }
 
   private getAuthenticationContext(

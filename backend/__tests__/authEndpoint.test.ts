@@ -1,7 +1,9 @@
+import jwt from "jsonwebtoken";
 import request from "supertest";
 import app from "../app";
 import { pool } from "../connections/PostgreSQL/database";
 import { adminAuth } from "../config/firebaseAdmin";
+import { sendPasswordResetEmail } from "../services/emailService";
 import { UserRole } from "../types/UserRole";
 
 jest.mock("../connections/PostgreSQL/database", () => ({
@@ -15,7 +17,15 @@ jest.mock("../config/firebaseAdmin", () => ({
   adminAuth: {
     verifyIdToken: jest.fn(),
     setCustomUserClaims: jest.fn(),
+    getUserByEmail: jest.fn(),
+    getUser: jest.fn(),
+    updateUser: jest.fn(),
+    revokeRefreshTokens: jest.fn(),
   },
+}));
+
+jest.mock("../services/emailService", () => ({
+  sendPasswordResetEmail: jest.fn(),
 }));
 
 let mockUser: any = { uid: "firebase-uid-123", role: UserRole.HIKER };
@@ -117,6 +127,22 @@ describe("Auth Endpoints (/api/v1/auth)", () => {
       expect(res.body.code).toBe("NOT_FOUND");
     });
 
+    it("returns 403 PASSWORD_RESET_REQUIRED when requirePasswordReset claim is true", async () => {
+      mockUser = {
+        uid: "firebase-uid-123",
+        role: UserRole.HIKER,
+        requirePasswordReset: true,
+      };
+
+      const res = await request(app)
+        .post("/api/v1/auth/login")
+        .set("Authorization", "Bearer valid-token");
+
+      expect(res.status).toBe(403);
+      expect(res.body.code).toBe("PASSWORD_RESET_REQUIRED");
+      expect(adminAuth.setCustomUserClaims).not.toHaveBeenCalled();
+    });
+
     it("returns 401 when token is missing", async () => {
       const res = await request(app).post("/api/v1/auth/login");
       expect(res.status).toBe(401);
@@ -214,6 +240,188 @@ describe("Auth Endpoints (/api/v1/auth)", () => {
 
       expect(res.status).toBe(409);
       expect(res.body.code).toBe("CONFLICT");
+    });
+  });
+
+  describe("POST /api/v1/auth/forgot-password", () => {
+    const originalJwtSecret = process.env.JWT_SECRET;
+
+    beforeEach(() => {
+      process.env.JWT_SECRET = "test-jwt-secret";
+    });
+
+    afterEach(() => {
+      process.env.JWT_SECRET = originalJwtSecret;
+    });
+
+    it("generates a 24h reset token, saves resetTokenJti claim, and sends custom email", async () => {
+      (adminAuth.getUserByEmail as jest.Mock).mockResolvedValueOnce({
+        uid: "fb-hiker-1",
+        email: "john.doe@example.com",
+        displayName: "John Doe",
+        customClaims: { role: UserRole.HIKER, requirePasswordReset: true },
+      });
+      (adminAuth.setCustomUserClaims as jest.Mock).mockResolvedValueOnce(
+        undefined,
+      );
+      (sendPasswordResetEmail as jest.Mock).mockResolvedValueOnce(undefined);
+
+      const res = await request(app)
+        .post("/api/v1/auth/forgot-password")
+        .set("Origin", "http://localhost:5173")
+        .send({ email: "John.Doe@example.com" });
+
+      expect(res.status).toBe(200);
+      expect(adminAuth.setCustomUserClaims).toHaveBeenCalledWith(
+        "fb-hiker-1",
+        expect.objectContaining({
+          role: UserRole.HIKER,
+          requirePasswordReset: true,
+          resetTokenJti: expect.any(String),
+        }),
+      );
+      expect(sendPasswordResetEmail).toHaveBeenCalledTimes(1);
+      const [sentTo, details] = (sendPasswordResetEmail as jest.Mock).mock
+        .calls[0];
+      expect(sentTo).toBe("john.doe@example.com");
+      expect(details.name).toBe("John Doe");
+      expect(details.resetUrl).toContain(
+        "http://localhost:5173/reset-password?token=",
+      );
+    });
+
+    it("returns 200 without sending email when Firebase user does not exist", async () => {
+      (adminAuth.getUserByEmail as jest.Mock).mockRejectedValueOnce({
+        code: "auth/user-not-found",
+      });
+
+      const res = await request(app)
+        .post("/api/v1/auth/forgot-password")
+        .send({ email: "missing@example.com" });
+
+      expect(res.status).toBe(200);
+      expect(sendPasswordResetEmail).not.toHaveBeenCalled();
+    });
+
+    it("returns 400 when email is missing or invalid", async () => {
+      const res = await request(app)
+        .post("/api/v1/auth/forgot-password")
+        .send({ email: "not-an-email" });
+
+      expect(res.status).toBe(400);
+      expect(res.body.code).toBe("INVALID_REQUEST");
+    });
+  });
+
+  describe("POST /api/v1/auth/reset-password", () => {
+    const originalJwtSecret = process.env.JWT_SECRET;
+
+    beforeEach(() => {
+      process.env.JWT_SECRET = "test-jwt-secret";
+    });
+
+    afterEach(() => {
+      process.env.JWT_SECRET = originalJwtSecret;
+    });
+
+    it("resets password, clears requirePasswordReset and resetTokenJti, and revokes tokens", async () => {
+      const token = jwt.sign(
+        {
+          uid: "fb-hiker-1",
+          email: "john@example.com",
+          purpose: "password_reset",
+          jti: "jti-123",
+        },
+        "test-jwt-secret",
+        { expiresIn: "24h" },
+      );
+
+      (adminAuth.getUser as jest.Mock).mockResolvedValueOnce({
+        uid: "fb-hiker-1",
+        customClaims: {
+          role: UserRole.HIKER,
+          requirePasswordReset: true,
+          resetTokenJti: "jti-123",
+        },
+      });
+      (adminAuth.updateUser as jest.Mock).mockResolvedValueOnce({});
+      (adminAuth.setCustomUserClaims as jest.Mock).mockResolvedValueOnce(
+        undefined,
+      );
+      (adminAuth.revokeRefreshTokens as jest.Mock).mockResolvedValueOnce(
+        undefined,
+      );
+
+      const res = await request(app)
+        .post("/api/v1/auth/reset-password")
+        .send({ token, newPassword: "NewSecurePassword123" });
+
+      expect(res.status).toBe(200);
+      expect(adminAuth.updateUser).toHaveBeenCalledWith("fb-hiker-1", {
+        password: "NewSecurePassword123",
+      });
+      expect(adminAuth.setCustomUserClaims).toHaveBeenCalledWith("fb-hiker-1", {
+        role: UserRole.HIKER,
+        requirePasswordReset: false,
+      });
+      expect(adminAuth.revokeRefreshTokens).toHaveBeenCalledWith("fb-hiker-1");
+    });
+
+    it("rejects already-used reset token (single-use check)", async () => {
+      const token = jwt.sign(
+        {
+          uid: "fb-hiker-1",
+          email: "john@example.com",
+          purpose: "password_reset",
+          jti: "jti-old",
+        },
+        "test-jwt-secret",
+        { expiresIn: "24h" },
+      );
+
+      (adminAuth.getUser as jest.Mock).mockResolvedValueOnce({
+        uid: "fb-hiker-1",
+        customClaims: {
+          role: UserRole.HIKER,
+          requirePasswordReset: false,
+        },
+      });
+
+      const res = await request(app)
+        .post("/api/v1/auth/reset-password")
+        .send({ token, newPassword: "NewSecurePassword123" });
+
+      expect(res.status).toBe(400);
+      expect(res.body.code).toBe("INVALID_REQUEST");
+      expect(adminAuth.updateUser).not.toHaveBeenCalled();
+    });
+
+    it("rejects expired or tampered reset tokens", async () => {
+      const expiredToken = jwt.sign(
+        {
+          uid: "fb-hiker-1",
+          purpose: "password_reset",
+          jti: "jti-exp",
+        },
+        "test-jwt-secret",
+        { expiresIn: -10 },
+      );
+
+      const res = await request(app)
+        .post("/api/v1/auth/reset-password")
+        .send({ token: expiredToken, newPassword: "NewSecurePassword123" });
+
+      expect(res.status).toBe(400);
+      expect(res.body.code).toBe("INVALID_REQUEST");
+    });
+
+    it("rejects passwords shorter than 6 characters", async () => {
+      const res = await request(app)
+        .post("/api/v1/auth/reset-password")
+        .send({ token: "some-token", newPassword: "123" });
+
+      expect(res.status).toBe(400);
+      expect(res.body.code).toBe("INVALID_REQUEST");
     });
   });
 });

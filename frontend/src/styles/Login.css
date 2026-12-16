@@ -158,6 +158,48 @@
   color: #254532;
 }
 
+.login-page .input-icon-container {
+  color: #718b69;
+  border-color: #d9e0d6;
+  border-radius: 5px;
+}
+
+.login-page .input-icon-container:focus-within {
+  border-color: #718b69;
+  box-shadow: 0 0 0 3px rgba(113, 139, 105, 0.14);
+}
+
+.login-page .input-icon-container input {
+  color: #23332c;
+}
+
+.login-page .input-icon-container input::placeholder {
+  color: #879188;
+}
+
+.login-page .login-info {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid #cbd6c7;
+  border-radius: 7px;
+  background: #edf1e8;
+  color: #253c31;
+  font-size: 13px;
+  text-align: center;
+}
+
+.login-page .login-warning {
+  margin: 0 0 18px;
+  padding: 12px 14px;
+  border: 1px solid #e6c675;
+  border-radius: 7px;
+  background: #fef9e7;
+  color: #6b4f0b;
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: left;
+}
+
 @media (max-width: 420px) {
   .login-page .navbar {
     padding: 10px 12px;

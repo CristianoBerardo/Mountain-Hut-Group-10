@@ -1,6 +1,30 @@
 import { InsufficientPermissionsError } from "../errors/AppError";
-import { assertCanAccessReservation } from "../utils/authorization";
+import {
+  assertCanAccessReservation,
+  isStaffRole,
+  STAFF_ROLES,
+} from "../utils/authorization";
 import { UserRole } from "../types/UserRole";
+
+describe("STAFF_ROLES and isStaffRole", () => {
+  it("includes EMPLOYEE and WARDEN in STAFF_ROLES", () => {
+    expect(STAFF_ROLES).toEqual([UserRole.EMPLOYEE, UserRole.WARDEN]);
+  });
+
+  it.each([UserRole.EMPLOYEE, UserRole.WARDEN])(
+    "returns true for staff role %s",
+    (role) => {
+      expect(isStaffRole(role)).toBe(true);
+    },
+  );
+
+  it.each([UserRole.HIKER, UserRole.USER])(
+    "returns false for non-staff role %s",
+    (role) => {
+      expect(isStaffRole(role)).toBe(false);
+    },
+  );
+});
 
 describe("assertCanAccessReservation", () => {
   it("allows a hiker to access their own reservation", () => {

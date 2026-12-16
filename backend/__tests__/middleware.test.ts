@@ -7,6 +7,7 @@ import {
   AppError,
   NotFoundError,
   InternalServerError,
+  PasswordResetRequiredError,
   TokenMissingOrInvalidError,
   InsufficientPermissionsError,
 } from "../errors/AppError";
@@ -60,6 +61,22 @@ describe("Middleware Unit Tests", () => {
       expect(adminAuth.verifyIdToken).toHaveBeenCalledWith("valid-token-abc");
       expect(res.locals!.user).toEqual(decodedToken);
       expect(next).toHaveBeenCalledWith();
+    });
+
+    it("throws PasswordResetRequiredError when requirePasswordReset claim is true", async () => {
+      req.headers = { authorization: "Bearer temp-token" };
+      (adminAuth.verifyIdToken as jest.Mock).mockResolvedValueOnce({
+        uid: "user-123",
+        role: UserRole.HIKER,
+        requirePasswordReset: true,
+      });
+
+      await authenticateToken(req as Request, res as Response, next);
+
+      expect(next).toHaveBeenCalledWith(
+        expect.any(PasswordResetRequiredError),
+      );
+      expect(res.locals!.user).toBeUndefined();
     });
 
     it("handles known Firebase auth error codes as TokenMissingOrInvalidError", async () => {
