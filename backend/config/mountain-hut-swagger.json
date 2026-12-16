@@ -1610,6 +1610,343 @@
             }
           }
         }
+      },
+      "patch": {
+        "tags": [
+          "Menus"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "x-roles": [
+          "EMPLOYEE",
+          "WARDEN"
+        ],
+        "summary": "Edit or replace the menu assigned to a meal slot",
+        "description": "Accepts exactly one of content or menu_id for a slot that has not started yet. With content, removes the current association, creates a new menu version and associates it to this slot in one transaction. With menu_id, removes the current association and associates the existing menu instead. The replacement association has a new ID and assigned_at timestamp. The original menu and all other slots remain unchanged. If any step fails, the whole transaction is rolled back, including deletion of the previous association and creation of a new menu. Slot start times follow the backend UTC convention.",
+        "operationId": "updateSlotMenu",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/slotId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSlotMenuRequest"
+              },
+              "examples": {
+                "editContent": {
+                  "summary": "Create a new menu version and assign it atomically",
+                  "value": {
+                    "content": "<p><strong>Updated menu</strong></p><ul><li><p><em>Soup of the day</em></p></li></ul>"
+                  }
+                },
+                "reuseMenu": {
+                  "summary": "Replace the assignment with an existing menu",
+                  "value": {
+                    "menu_id": "22222222-2222-4222-8222-222222222222"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Menu updated successfully. Returns the replacement association, with its new ID, and the assigned menu.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlotMenu"
+                },
+                "example": {
+                  "id": "cccccccc-0001-0001-0001-000000000002",
+                  "meal_slot_id": "aaaaaaaa-0001-0001-0001-000000000001",
+                  "menu": {
+                    "id": "22222222-2222-4222-8222-222222222222",
+                    "content": "<p><strong>Updated menu</strong></p><ul><li><p><em>Soup of the day</em></p></li></ul>",
+                    "created_at": "2026-12-16T12:00:00.000Z"
+                  },
+                  "assigned_at": "2026-12-16T14:00:00.000Z"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body must be a JSON object containing exactly one of menu_id or content. The selected field must be a non-empty string. Invalid identifiers are also rejected.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "invalidIdentifier": {
+                    "summary": "Invalid slot or menu identifier",
+                    "value": {
+                      "code": "INVALID_REQUEST",
+                      "error": "The request contains an invalid identifier, date, time, or numeric value."
+                    }
+                  },
+                  "invalidSelection": {
+                    "summary": "Both fields are present or neither is present",
+                    "value": {
+                      "code": "INVALID_REQUEST",
+                      "error": "Provide exactly one of menu_id or content."
+                    }
+                  },
+                  "emptyContent": {
+                    "summary": "Content is empty or contains only whitespace",
+                    "value": {
+                      "code": "INVALID_REQUEST",
+                      "error": "content is required"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authorization header is missing or the Firebase token is invalid or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "TOKEN_MISSING_INVALID",
+                  "error": "Authorization header is missing or invalid"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The authenticated user does not have a staff role or must reset their temporary password.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "insufficientPermissions": {
+                    "summary": "A staff role is required",
+                    "value": {
+                      "code": "INSUFFICIENT_PERMISSIONS",
+                      "error": "Access denied: insufficient permissions"
+                    }
+                  },
+                  "passwordResetRequired": {
+                    "summary": "A password reset is required",
+                    "value": {
+                      "code": "PASSWORD_RESET_REQUIRED",
+                      "error": "You must reset your temporary password before logging in."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The slot or its assignment does not exist. When menu_id is provided, the specified menu must also exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "slotNotFound": {
+                    "summary": "Unknown slot",
+                    "value": {
+                      "code": "NOT_FOUND",
+                      "error": "Slot not found."
+                    }
+                  },
+                  "noAssignedMenu": {
+                    "summary": "The slot has no assigned menu",
+                    "value": {
+                      "code": "NOT_FOUND",
+                      "error": "No menu assigned to this slot."
+                    }
+                  },
+                  "menuNotFound": {
+                    "summary": "Unknown replacement menu",
+                    "value": {
+                      "code": "NOT_FOUND",
+                      "error": "Menu not found."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The slot has already started.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "CONFLICT",
+                  "error": "Cannot update the menu for a slot that has started."
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unable to update the menu. Any new menu and replacement association are rolled back, preserving the previous assignment.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "INTERNAL_SERVER_ERROR",
+                  "error": "Unable to update the menu for the given slot."
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Menus"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "x-roles": [
+          "EMPLOYEE",
+          "WARDEN"
+        ],
+        "summary": "Remove the menu assignment from a meal slot",
+        "description": "Removes only the existing meal_slot_menu association for the selected slot, which must not have started yet. The reusable menu record and assignments for all other slots are preserved. Past slots retain their assigned menu. The operation is transactional and uses the backend UTC start-time convention.",
+        "operationId": "removeMenuFromSlot",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/slotId"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Menu assignment removed successfully. No response body."
+          },
+          "400": {
+            "description": "The slot identifier is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "INVALID_REQUEST",
+                  "error": "The request contains an invalid identifier, date, time, or numeric value."
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authorization header is missing or the Firebase token is invalid or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "TOKEN_MISSING_INVALID",
+                  "error": "Authorization header is missing or invalid"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The authenticated user does not have a staff role or must reset their temporary password.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "insufficientPermissions": {
+                    "summary": "A staff role is required",
+                    "value": {
+                      "code": "INSUFFICIENT_PERMISSIONS",
+                      "error": "Access denied: insufficient permissions"
+                    }
+                  },
+                  "passwordResetRequired": {
+                    "summary": "A password reset is required",
+                    "value": {
+                      "code": "PASSWORD_RESET_REQUIRED",
+                      "error": "You must reset your temporary password before logging in."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The slot or its assignment does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "slotNotFound": {
+                    "summary": "Unknown slot",
+                    "value": {
+                      "code": "NOT_FOUND",
+                      "error": "Slot not found."
+                    }
+                  },
+                  "noAssignedMenu": {
+                    "summary": "The slot has no assigned menu",
+                    "value": {
+                      "code": "NOT_FOUND",
+                      "error": "No menu assigned to this slot."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The slot has already started.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "CONFLICT",
+                  "error": "Cannot remove a menu from a slot that has started."
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unable to remove the assigned menu.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "INTERNAL_SERVER_ERROR",
+                  "error": "Unable to remove a menu from the given slot."
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/slots/{slotId}/tables": {
@@ -1836,6 +2173,47 @@
   },
   "components": {
     "schemas": {
+      "UpdateSlotMenuRequest": {
+        "type": "object",
+        "description": "Provide exactly one of content or menu_id. Editing content creates and assigns a new menu version atomically for this slot only.",
+        "properties": {
+          "menu_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Identifier of an existing menu to reuse for this slot.",
+            "example": "22222222-2222-4222-8222-222222222222"
+          },
+          "content": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "description": "Content of the new menu version, optionally containing rich-text HTML. Leading and trailing whitespace is trimmed.",
+            "example": "<p><strong>Updated menu</strong></p><ul><li><p><em>Soup of the day</em></p></li></ul>"
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "menu_id"
+            ],
+            "not": {
+              "required": [
+                "content"
+              ]
+            }
+          },
+          {
+            "required": [
+              "content"
+            ],
+            "not": {
+              "required": [
+                "menu_id"
+              ]
+            }
+          }
+        ]
+      },
       "SlotMenu": {
         "type": "object",
         "description": "A menu assignment with the assigned menu included.",

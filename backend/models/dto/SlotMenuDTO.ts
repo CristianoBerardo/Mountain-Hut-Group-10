@@ -6,3 +6,7 @@ export interface SlotMenuDTO {
   menu: MenuDTO;
   assigned_at: string;
 }
+
+export type UpdateSlotMenuDTO =
+  | { menu_id: string; content?: never }
+  | { content: string; menu_id?: never };
