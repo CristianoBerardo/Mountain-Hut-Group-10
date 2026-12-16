@@ -651,7 +651,7 @@ export class ReservationRepository {
     }
   }
   /** Cancel a reservation and release its assigned seats atomically. */
-  public async deleteReservation(id: string): Promise<{ message: string }> {
+  public async cancelReservation(id: string): Promise<{ message: string }> {
     let client: PoolClient | undefined;
     let transactionStarted = false;
     try {
@@ -670,15 +670,14 @@ export class ReservationRepository {
         throw new NotFoundError("Reservation not found or already cancelled");
       }
       const reservation = resResult.rows[0];
-      // 2-hour rule
-      if (
-        !isTwoHoursAhead(
-          reservation.meal_slot_date,
-          reservation.meal_slot_starts_at,
-        )
-      ) {
+      // THERE ARE NO TIME CONSTRAINTS, HIKERS CAN CANCEL A RESERVATION AT ANY TIME
+      // by convention, the reservation cannot be cancelled after the start time of the reservation
+      const startsAt = new Date(
+        `${reservation.meal_slot_date}T${reservation.meal_slot_starts_at}Z`,
+      );
+      if (startsAt.getTime() <= Date.now()) {
         throw new InvalidRequestError(
-          "Cannot cancel reservation less than 2 hours before the slot",
+          "Cannot cancel reservation after the start time of the reservation",
         );
       }
       await client.query("BEGIN");

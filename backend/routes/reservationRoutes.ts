@@ -42,11 +42,11 @@ router.patch(
   reservationController.updateReservation.bind(reservationController),
 );
 
-router.delete(
-  "/:id",
+router.post(
+  "/:id/cancel",
   authenticateToken,
   authorizeRole(UserRole.HIKER, ...STAFF_ROLES),
-  reservationController.deleteReservation.bind(reservationController),
+  reservationController.cancelReservation.bind(reservationController),
 );
 
 export default router;
