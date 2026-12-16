@@ -836,6 +836,60 @@
         }
       }
     },
+    "/api/v1/slots/repeat-week": {
+      "post": {
+        "tags": ["Slots"],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "x-roles": ["EMPLOYEE", "WARDEN"],
+        "summary": "Repeat a weekly schedule across one or more target weeks",
+        "description": "Replicates all meal slots and their active table assignments from the 7-day source week starting at source_week_start into each week in target_week_starts. If a target week already has slots with no confirmed reservations, the existing schedule is replaced atomically; if any confirmed reservation exists in a target week, the operation fails with 409 Conflict.",
+        "operationId": "repeatWeeklySchedule",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RepeatWeeklyScheduleRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Weekly schedule replicated successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepeatWeeklyScheduleResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid date format, empty target_week_starts, or overlapping source/target weeks."
+          },
+          "401": {
+            "description": "Authorization header missing or invalid"
+          },
+          "403": {
+            "description": "Forbidden: User does not have the required role"
+          },
+          "404": {
+            "description": "No meal slots found for the source week."
+          },
+          "409": {
+            "description": "Cannot replace existing schedule: confirmed reservations exist in the target week(s)."
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        }
+      }
+    },
     "/api/v1/slots/upcoming": {
       "get": {
         "tags": ["Slots"],
@@ -1628,6 +1682,70 @@
             "type": "string",
             "format": "uuid",
             "example": "1757cdf9-a0d6-4723-9bea-4a7ebff31a7c"
+          }
+        }
+      },
+      "RepeatWeeklyScheduleRequest": {
+        "type": "object",
+        "required": ["source_week_start", "target_week_starts"],
+        "properties": {
+          "source_week_start": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-12-14",
+            "description": "Start date (YYYY-MM-DD) of the 7-day source week to copy."
+          },
+          "target_week_starts": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "format": "date"
+            },
+            "example": ["2026-12-21", "2026-12-28"],
+            "description": "Non-overlapping target week start dates (YYYY-MM-DD)."
+          }
+        }
+      },
+      "RepeatWeeklyScheduleResponse": {
+        "type": "object",
+        "required": [
+          "source_week_start",
+          "target_week_starts",
+          "replaced_slots_count",
+          "created_slots"
+        ],
+        "properties": {
+          "source_week_start": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-12-14"
+          },
+          "target_week_starts": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "date"
+            },
+            "example": ["2026-12-21", "2026-12-28"]
+          },
+          "replaced_slots_count": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 0
+          },
+          "created_slots": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "format": "uuid" },
+                "date": { "type": "string", "format": "date" },
+                "starts_at": { "type": "string", "example": "12:00:00" },
+                "ends_at": { "type": "string", "example": "14:00:00" },
+                "created_at": { "type": "string", "format": "date-time" }
+              }
+            }
           }
         }
       }
