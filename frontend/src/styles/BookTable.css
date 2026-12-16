@@ -1,31 +1,31 @@
 .book-table-page {
-  --accent: #315440;
-  --accent-bg: #edf1e8;
-  --accent-border: #a9bea7;
-  --background: #fff;
-  --border: #e8e9df;
-  --text: #6b756d;
-  --text-h: #253c31;
+  --accent: var(--mh-brand);
+  --accent-bg: var(--mh-bg-accent);
+  --accent-border: var(--mh-border-accent);
+  --background: var(--mh-bg-surface);
+  --border: var(--mh-border);
+  --text: var(--mh-text-muted);
+  --text-h: var(--mh-text-heading);
 
   flex: 1;
   min-height: 100vh;
-  color: #23332c;
-  background: #f7f6f1;
+  color: var(--mh-text-primary);
+  background: var(--mh-bg-page);
 }
 
 .book-table-page .client-booking {
   min-height: calc(100vh - 68px);
-  background: #f7f6f1;
+  background: var(--mh-bg-page);
 }
 
 .book-table-page .client-card {
   width: min(880px, 100%);
   max-width: 880px;
   padding: 36px 40px;
-  background: #fff;
-  border-color: #e8e9df;
+  background: var(--mh-bg-surface);
+  border-color: var(--mh-border);
   border-radius: 8px;
-  box-shadow: 0 16px 42px rgba(35, 51, 44, 0.09);
+  box-shadow: var(--mh-shadow-card);
 }
 
 .book-table-page .client-card.client-card-confirmed {
@@ -33,24 +33,24 @@
 }
 
 .book-table-page .client-card h1 {
-  color: #253c31;
+  color: var(--mh-text-heading);
   font-family: Georgia, "Times New Roman", serif;
   font-weight: 400;
 }
 
 .book-table-page .client-field>span {
-  color: #344a3d;
+  color: var(--mh-text-label);
 }
 
 .book-table-page .client-field select,
 .book-table-page .client-field input {
-  border-color: #d9e0d6;
+  border-color: var(--mh-border-input);
   border-radius: 5px;
 }
 
 .book-table-page .client-field select:focus,
 .book-table-page .client-field input:focus {
-  border-color: #718b69;
+  border-color: var(--mh-brand-focus);
   box-shadow: 0 0 0 3px rgba(113, 139, 105, 0.14);
 }
 
@@ -127,25 +127,25 @@
 
 .book-table-page .client-button:focus-visible,
 .book-table-page .calendar-nav:focus-visible {
-  outline: 3px solid #718b69;
+  outline: 3px solid var(--mh-brand-focus);
   outline-offset: 3px;
 }
 
 .book-table-page .calendar {
-  border-color: #d9e0d6;
+  border-color: var(--mh-border-input);
 }
 
 .book-table-page .calendar-nav {
-  border-color: #d9e0d6;
+  border-color: var(--mh-border-input);
 }
 
 .book-table-page .calendar-nav:hover:not(:disabled) {
-  border-color: #718b69;
-  background: #edf1e8;
+  border-color: var(--mh-brand-focus);
+  background: var(--mh-bg-accent);
 }
 
 .book-table-page .calendar-day:hover:not(:disabled) {
-  border-color: #718b69;
+  border-color: var(--mh-brand-focus);
 }
 
 /* ==========================================

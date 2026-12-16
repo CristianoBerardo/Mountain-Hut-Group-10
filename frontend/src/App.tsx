@@ -1,26 +1,34 @@
-import './App.css'
+import "./App.css";
 
 // Configure the Router
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Route, Routes } from "react-router-dom";
 
-import ProtectedRoute from './components/ProtectedRoute'
-import CheckAvailability from './pages/CheckAvailability'
-import BookTable from './pages/BookTable'
-import Home from './pages/Home'
-import Login from './pages/Login'
-import ManageSlots from './pages/ManageSlots'
-import ManageReservations from './pages/ManageReservations'
-import Register from './pages/Register'
-import { BOOK_TABLE_ROLES, MANAGE_SLOTS_ROLES } from './utils/roles'
+import ProtectedRoute from "./components/ProtectedRoute";
+import BookTable from "./pages/BookTable";
+import CheckAvailability from "./pages/CheckAvailability";
+import EmployeeReserve from "./pages/EmployeeReserve";
+import ForgotPassword from "./pages/ForgotPassword";
+import Home from "./pages/Home";
+import Login from "./pages/Login";
+import ManageReservations from "./pages/ManageReservations";
+import ManageSlots from "./pages/ManageSlots";
+import Register from "./pages/Register";
+import ResetPassword from "./pages/ResetPassword";
+import {
+  BOOK_TABLE_ROLES,
+  MANAGE_SLOTS_ROLES,
+  STAFF_RESERVATION_ROLES,
+} from "./utils/roles";
 
 function App() {
-
   return (
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/availability" element={<CheckAvailability />} />
         {/* MH-01: only hikers can book a table */}
         <Route
@@ -48,9 +56,18 @@ function App() {
             </ProtectedRoute>
           }
         />
+        {/* MH-07: employees and wardens can reserve for an hiker */}
+        <Route
+          path="/employee/reserve"
+          element={
+            <ProtectedRoute allowedRoles={STAFF_RESERVATION_ROLES}>
+              <EmployeeReserve />
+            </ProtectedRoute>
+          }
+        />
       </Routes>
     </BrowserRouter>
-  )
+  );
 }
 
-export default App
+export default App;

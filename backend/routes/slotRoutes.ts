@@ -4,6 +4,7 @@ import { SlotsTableController } from "../controllers/slotsTableController";
 import { authenticateToken } from "../middleware/authenticateToken";
 import { authorizeRole } from "../middleware/authorizeRole";
 import { UserRole } from "../types/UserRole";
+import { STAFF_ROLES } from "../utils/authorization";
 
 const router = Router();
 const slotsController = new SlotsController();
@@ -16,33 +17,33 @@ router.get(
 router.get(
   "/",
   authenticateToken,
-  authorizeRole(UserRole.EMPLOYEE, UserRole.WARDEN),
+  authorizeRole(...STAFF_ROLES),
   slotsController.getMealSlots.bind(slotsController),
 );
 // Register static paths before /:id and preserve the controller context.
 router.get(
   "/upcoming",
   authenticateToken,
-  authorizeRole(UserRole.EMPLOYEE, UserRole.WARDEN),
+  authorizeRole(...STAFF_ROLES),
   slotsController.getUpcomingMealSlots.bind(slotsController),
 );
 router.get(
   "/available",
   authenticateToken,
-  authorizeRole(UserRole.HIKER, UserRole.EMPLOYEE, UserRole.WARDEN),
+  authorizeRole(UserRole.HIKER, ...STAFF_ROLES),
   slotsTableController.getAvailableSlot.bind(slotsTableController),
 );
 
 router.get(
   "/:id",
   authenticateToken,
-  authorizeRole(UserRole.EMPLOYEE, UserRole.WARDEN),
+  authorizeRole(...STAFF_ROLES),
   slotsController.getMealSlotById.bind(slotsController),
 );
 router.get(
   "/:id/details",
   authenticateToken,
-  authorizeRole(UserRole.EMPLOYEE, UserRole.WARDEN),
+  authorizeRole(...STAFF_ROLES),
   slotsController.getMealSlotDetails.bind(slotsController),
 );
 
@@ -50,7 +51,7 @@ router.get(
 router.post(
   "/",
   authenticateToken,
-  authorizeRole(UserRole.EMPLOYEE, UserRole.WARDEN),
+  authorizeRole(...STAFF_ROLES),
   slotsController.createMealSlot.bind(slotsController),
 );
 
@@ -65,20 +66,20 @@ router.post(
 router.post(
   "/:id/tables",
   authenticateToken,
-  authorizeRole(UserRole.EMPLOYEE, UserRole.WARDEN),
+  authorizeRole(...STAFF_ROLES),
   slotsController.addTableToSlot.bind(slotsController),
 );
 
 router.delete(
   "/:id",
   authenticateToken,
-  authorizeRole(UserRole.EMPLOYEE, UserRole.WARDEN),
+  authorizeRole(...STAFF_ROLES),
   slotsController.deleteMealSlot.bind(slotsController),
 );
 router.delete(
   "/:id/tables/:tableId",
   authenticateToken,
-  authorizeRole(UserRole.EMPLOYEE, UserRole.WARDEN),
+  authorizeRole(...STAFF_ROLES),
   slotsController.removeTableFromSlot.bind(slotsController),
 );
 
