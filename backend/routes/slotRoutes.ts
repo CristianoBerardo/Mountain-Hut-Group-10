@@ -75,4 +75,35 @@ router.delete(
   slotsController.removeTableFromSlot.bind(slotsController),
 );
 
+// Retrieve the menu assigned to the slot
+router.get(
+  "/:id/menu",
+  authenticateToken,
+  slotsController.getSlotMenu.bind(slotsController),
+);
+
+// Assign a menu to a slot id
+router.post(
+  "/:id/menu",
+  authenticateToken,
+  authorizeRole(...STAFF_ROLES),
+  slotsController.assignMenuToSlot.bind(slotsController),
+);
+
+// Modify the menu for the slot
+router.patch(
+  "/:id/menu",
+  authenticateToken,
+  authorizeRole(...STAFF_ROLES),
+  slotsController.updateSlotMenu.bind(slotsController),
+);
+
+// Delete the menu from a slot
+router.delete(
+  "/:id/menu",
+  authenticateToken,
+  authorizeRole(...STAFF_ROLES),
+  slotsController.removeMenuFromSlot.bind(slotsController),
+);
+
 export default router;

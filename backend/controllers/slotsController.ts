@@ -145,4 +145,29 @@ export class SlotsController {
       next(error);
     }
   }
+
+  // MH10 - Menus
+  async getSlotMenu(
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> {}
+
+  async assignMenuToSlot(
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> {}
+
+  async updateSlotMenu(
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> {}
+
+  async removeMenuFromSlot(
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> {}
 }
