@@ -1,16 +1,6 @@
 import { NextFunction, Request, Response } from "express";
-import jwt from "jsonwebtoken";
 import { MenuRepository } from "../repository/MenuRepository";
-
-interface PasswordResetTokenPayload extends jwt.JwtPayload {
-  uid?: unknown;
-  email?: unknown;
-  purpose?: unknown;
-}
-
-const GENERIC_FORGOT_PASSWORD_MESSAGE =
-  "If an account with that email exists, a password reset link has been sent.";
-
+import { requestObject, requiredString } from "../utils/requestValidation";
 export class MenuController {
   private readonly menuRepository: MenuRepository;
 
@@ -24,7 +14,11 @@ export class MenuController {
     next: NextFunction,
   ): Promise<void> {
     try {
-    } catch (error) {}
+      const menus = await this.menuRepository.getMenus();
+      res.status(200).json(menus);
+    } catch (error) {
+      next(error);
+    }
   }
 
   async createMenu(
@@ -33,6 +27,13 @@ export class MenuController {
     next: NextFunction,
   ): Promise<void> {
     try {
-    } catch (error) {}
+      const body = requestObject(req.body);
+      const content = requiredString(body.content, "content");
+
+      const menu = await this.menuRepository.createMenu(content);
+      res.status(201).json(menu);
+    } catch (error) {
+      next(error);
+    }
   }
 }
