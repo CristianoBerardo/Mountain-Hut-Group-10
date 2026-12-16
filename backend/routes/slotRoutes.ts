@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { SlotsController } from "../controllers/slotsController";
+import { SlotsMenuController } from "../controllers/slotsMenuController";
 import { SlotsTableController } from "../controllers/slotsTableController";
 import { authenticateToken } from "../middleware/authenticateToken";
 import { authorizeRole } from "../middleware/authorizeRole";
@@ -9,6 +10,7 @@ import { STAFF_ROLES } from "../utils/authorization";
 const router = Router();
 const slotsController = new SlotsController();
 const slotsTableController = new SlotsTableController();
+const slotsMenuController = new SlotsMenuController();
 
 router.get(
   "/availability",
@@ -79,7 +81,7 @@ router.delete(
 router.get(
   "/:id/menu",
   authenticateToken,
-  slotsController.getSlotMenu.bind(slotsController),
+  slotsMenuController.getSlotMenu.bind(slotsMenuController),
 );
 
 // Assign a menu to a slot id
@@ -87,7 +89,7 @@ router.post(
   "/:id/menu",
   authenticateToken,
   authorizeRole(...STAFF_ROLES),
-  slotsController.assignMenuToSlot.bind(slotsController),
+  slotsMenuController.assignMenuToSlot.bind(slotsMenuController),
 );
 
 // Modify the menu for the slot
@@ -95,7 +97,7 @@ router.patch(
   "/:id/menu",
   authenticateToken,
   authorizeRole(...STAFF_ROLES),
-  slotsController.updateSlotMenu.bind(slotsController),
+  slotsMenuController.updateSlotMenu.bind(slotsMenuController),
 );
 
 // Delete the menu from a slot
@@ -103,7 +105,7 @@ router.delete(
   "/:id/menu",
   authenticateToken,
   authorizeRole(...STAFF_ROLES),
-  slotsController.removeMenuFromSlot.bind(slotsController),
+  slotsMenuController.removeMenuFromSlot.bind(slotsMenuController),
 );
 
 export default router;
