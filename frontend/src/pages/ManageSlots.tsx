@@ -2,14 +2,23 @@ import { useCallback, useEffect, useState } from "react";
 import { getAvailableSlots, getSlotDetails, getSlots, getUpcomingSlots } from "../api/slotAPI";
 import { getActiveTables } from "../api/tableAPI";
 import Navbar from "../components/Navbar";
+import RepeatWeekForm from "../components/slots/RepeatWeekForm";
 import SlotDetails from "../components/slots/SlotDetails";
 import SlotForm from "../components/slots/SlotForm";
 import SlotList, { type SlotCapacity } from "../components/slots/SlotList";
-import type { MealSlotDTO, MealSlotDetailsDTO } from "../dto/SlotDTO";
+import type {
+    MealSlotDTO,
+    MealSlotDetailsDTO,
+    RepeatWeeklyScheduleResponseDTO,
+} from "../dto/SlotDTO";
 import type { DiningTableDTO } from "../dto/TableDTO";
 import "../styles/ManageSlots.css";
 
-type View = { kind: "create" } | { kind: "details"; slotId: string } | { kind: "empty" };
+type View =
+    | { kind: "create" }
+    | { kind: "repeat-week" }
+    | { kind: "details"; slotId: string }
+    | { kind: "empty" };
 
 /** GET /slots/upcoming, GET /slots, GET /slots/available and GET /tables?active=true */
 async function fetchOverview() {
@@ -80,10 +89,34 @@ function ManageSlots() {
         setView({ kind: "create" });
     }
 
+    function openRepeatWeek() {
+        setNotice("");
+        setError("");
+        setView({ kind: "repeat-week" });
+    }
+
     async function handleCreated(slot: MealSlotDTO, warning?: string) {
         await loadOverview().catch(() => undefined);
         await selectSlot(slot.id);
         setNotice(warning ?? "Slot created.");
+    }
+
+    async function handleRepeated(result: RepeatWeeklyScheduleResponseDTO) {
+        await loadOverview().catch(() => undefined);
+        setView({ kind: "empty" });
+        const createdCount = result.created_slots.length;
+        const weeksCount = result.target_week_starts.length;
+        const replacedNote =
+            result.replaced_slots_count > 0
+                ? ` (${result.replaced_slots_count} existing ${
+                      result.replaced_slots_count === 1 ? "slot" : "slots"
+                  } replaced)`
+                : "";
+        setNotice(
+            `Copied ${createdCount} ${createdCount === 1 ? "slot" : "slots"} across ${weeksCount} ${
+                weeksCount === 1 ? "week" : "weeks"
+            }${replacedNote}.`,
+        );
     }
 
     const selectedId = view.kind === "details" ? view.slotId : null;
@@ -113,6 +146,7 @@ function ManageSlots() {
                             selectedId={selectedId}
                             onSelect={selectSlot}
                             onNew={openCreate}
+                            onRepeatWeek={openRepeatWeek}
                         />
 
                         {view.kind === "create" && (
@@ -122,6 +156,15 @@ function ManageSlots() {
                                 onCreated={handleCreated}
                                 onCancel={() => setView({ kind: "empty" })}
                                 onTableCreated={(t) => setTables((prev) => [...prev, t])}
+                            />
+                        )}
+
+                        {view.kind === "repeat-week" && (
+                            <RepeatWeekForm
+                                slots={allSlots}
+                                capacities={capacities}
+                                onRepeated={handleRepeated}
+                                onCancel={() => setView({ kind: "empty" })}
                             />
                         )}
 
@@ -149,7 +192,7 @@ function ManageSlots() {
 
                         {view.kind === "empty" && (
                             <section className="slots-panel slots-placeholder">
-                                <p>Select a slot or create a new one.</p>
+                                <p>Select a slot, create a new one, or repeat a weekly schedule.</p>
                             </section>
                         )}
                     </div>
