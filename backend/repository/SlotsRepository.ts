@@ -11,11 +11,15 @@ import {
   RepeatWeeklyScheduleDTO,
   RepeatWeeklyScheduleResponseDTO,
 } from "../models/dto/MealSlotDTO";
+import {
+  addDays,
+  DAYS_IN_WEEK,
+  MS_PER_DAY,
+  parseUtcDateMs,
+} from "../utils/dateUtils";
 import { isoDateArray, isoDateString } from "../utils/requestValidation";
+import { validateWeeklyRepeatInputs } from "../utils/weeklySchedule";
 import { throwRepositoryError } from "./utils/repositoryErrors";
-
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
-const DAYS_IN_WEEK = 7;
 
 type SourceSlotRow = {
   id: string;
@@ -24,43 +28,6 @@ type SourceSlotRow = {
   ends_at: string;
   table_ids: string[];
 };
-
-function parseUtcDateMs(isoDate: string): number {
-  const [year, month, day] = isoDate.split("-").map(Number);
-  return Date.UTC(year, month - 1, day);
-}
-
-function addDays(isoDate: string, days: number): string {
-  const date = new Date(parseUtcDateMs(isoDate) + days * MS_PER_DAY);
-  return date.toISOString().slice(0, 10);
-}
-
-function weeksOverlap(weekStartA: string, weekStartB: string): boolean {
-  const diffDays =
-    Math.abs(parseUtcDateMs(weekStartA) - parseUtcDateMs(weekStartB)) /
-    MS_PER_DAY;
-  return diffDays < DAYS_IN_WEEK;
-}
-
-function validateWeeklyRepeatInputs(
-  sourceWeekStart: string,
-  targetWeekStarts: string[],
-): void {
-  for (let i = 0; i < targetWeekStarts.length; i++) {
-    if (weeksOverlap(sourceWeekStart, targetWeekStarts[i])) {
-      throw new InvalidRequestError(
-        "Target week cannot overlap the source week",
-      );
-    }
-    for (let j = i + 1; j < targetWeekStarts.length; j++) {
-      if (weeksOverlap(targetWeekStarts[i], targetWeekStarts[j])) {
-        throw new InvalidRequestError(
-          "Target weeks must not overlap or contain duplicates",
-        );
-      }
-    }
-  }
-}
 
 export class SlotsRepository {
   /** List meal slots in creation order. */
@@ -78,6 +45,7 @@ export class SlotsRepository {
       );
     }
   }
+
   /** List meal slots from today onwards in creation order. */
   public async getUpcomingMealSlots(): Promise<MealSlotDTO[]> {
     try {
@@ -93,6 +61,7 @@ export class SlotsRepository {
       );
     }
   }
+
   /** Retrieve a meal slot by its database ID. */
   public async getMealSlotById(slotId: string): Promise<MealSlotDTO> {
     try {
@@ -111,6 +80,7 @@ export class SlotsRepository {
       );
     }
   }
+
   /** Retrieve a slot and its table capacities and confirmed bookings. */
   public async getMealSlotDetails(
     slotId: string,
@@ -155,6 +125,7 @@ export class SlotsRepository {
       );
     }
   }
+
   /** Create a meal slot with its configured date and time range. */
   public async createMealSlot(
     mealSlot: Pick<MealSlotDTO, "date" | "starts_at" | "ends_at">,
@@ -179,6 +150,7 @@ export class SlotsRepository {
       );
     }
   }
+
   /** Delete an existing meal slot. */
   public async deleteMealSlot(slotId: string): Promise<{ message: string }> {
     try {
@@ -198,6 +170,7 @@ export class SlotsRepository {
       );
     }
   }
+
   /** Assign an active dining table to a meal slot idempotently. */
   public async addTableToSlot(
     slotId: string,
@@ -211,7 +184,6 @@ export class SlotsRepository {
       throw new InvalidRequestError("dining_table_id is required");
     }
     try {
-      // Verify slot exists
       const slotCheck = await pool.query(
         `SELECT id FROM meal_slot WHERE id = $1`,
         [slotId],
@@ -219,7 +191,6 @@ export class SlotsRepository {
       if (slotCheck.rows.length === 0) {
         throw new NotFoundError("Slot not found");
       }
-      // Verify table exists and is active
       const tableCheck = await pool.query(
         `SELECT id FROM dining_table WHERE id = $1 AND is_active = TRUE`,
         [dining_table_id],
@@ -227,7 +198,6 @@ export class SlotsRepository {
       if (tableCheck.rows.length === 0) {
         throw new NotFoundError("Table not found or inactive");
       }
-      // Insert (idempotent via ON CONFLICT DO NOTHING)
       await pool.query(
         `INSERT INTO slot_table (meal_slot_id, dining_table_id)
        VALUES ($1, $2)
@@ -247,13 +217,13 @@ export class SlotsRepository {
       );
     }
   }
+
   /** Remove a table only when it has no confirmed bookings in the slot. */
   public async removeTableFromSlot(
     slotId: string,
     tableId: string,
   ): Promise<{ message: string }> {
     try {
-      // Rejected if active reservations exist for this table on this slot
       const reservationCheck = await pool.query(
         `SELECT rt.meal_reservation_id
        FROM reservation_table rt
