@@ -1,4 +1,5 @@
 import { NextFunction, Request, Response } from "express";
+import { InvalidRequestError } from "../errors/AppError";
 import { ReservationRepository } from "../repository/ReservationRepository";
 import { UserRepository } from "../repository/UserRepository";
 import {
@@ -11,7 +12,6 @@ import {
   isStaffRole,
 } from "../utils/authorization";
 import { isTemporaryHiker } from "../utils/hikerProfile";
-import { InvalidRequestError } from "../errors/AppError";
 import {
   optionalString,
   positiveInteger,
@@ -257,7 +257,7 @@ export class ReservationController {
   }
 
   /** Validate the HTTP request and delegate to the repository. */
-  async deleteReservation(
+  async cancelReservation(
     req: Request,
     res: Response,
     next: NextFunction,
@@ -270,7 +270,7 @@ export class ReservationController {
       const reservation =
         await this.reservationRepository.getReservationById(id);
       assertCanAccessReservation(reservation.hiker_id, user.id, user.role);
-      const result = await this.reservationRepository.deleteReservation(id);
+      const result = await this.reservationRepository.cancelReservation(id);
       res.status(200).json(result);
     } catch (error) {
       // Preserve typed errors for the shared HTTP error handler.

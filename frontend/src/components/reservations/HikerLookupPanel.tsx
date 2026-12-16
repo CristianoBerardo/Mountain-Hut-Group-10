@@ -17,7 +17,7 @@ import HikerCreateForm from "./HikerCreateForm";
 
 interface HikerLookupPanelProps {
   selectedHiker: HikerSearchResultDTO | null;
-  onSelectHiker: (hiker: HikerSearchResultDTO) => void;
+  onSelectHiker: (hiker: HikerSearchResultDTO | null) => void;
 }
 
 function isTemporaryHiker(hiker: HikerSearchResultDTO): boolean {
@@ -42,6 +42,16 @@ function HikerLookupPanel({
   );
   const [generatedPassword, setGeneratedPassword] = useState("");
   const [visible, { toggle }] = useDisclosure(false);
+
+  const isCreateOpen = createMode !== "none";
+  const hasSelectedHiker = selectedHiker !== null;
+
+  function openCreateMode(target: "temporary" | "full") {
+    setSearchQuery("");
+    setSearchResults([]);
+    setSearchError("");
+    setCreateMode((mode) => (mode === target ? "none" : target));
+  }
 
   async function handleSearch() {
     setSearchError("");
@@ -80,6 +90,7 @@ function HikerLookupPanel({
         <TextInput
           placeholder="Search by name, email, or phone..."
           value={searchQuery}
+          disabled={isCreateOpen}
           onChange={(e) => setSearchQuery(e.currentTarget.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
@@ -92,6 +103,7 @@ function HikerLookupPanel({
         <Button
           type="button"
           loading={searching}
+          disabled={isCreateOpen}
           onClick={() => void handleSearch()}
         >
           Search
@@ -114,7 +126,7 @@ function HikerLookupPanel({
                 key={hiker.id}
                 type="button"
                 onClick={() => {
-                  onSelectHiker(hiker);
+                  onSelectHiker(isSelected ? null : hiker);
                   setGeneratedPassword("");
                 }}
                 style={{
@@ -162,20 +174,16 @@ function HikerLookupPanel({
         <Button
           type="button"
           variant="light"
-          onClick={() =>
-            setCreateMode((mode) =>
-              mode === "temporary" ? "none" : "temporary",
-            )
-          }
+          disabled={hasSelectedHiker}
+          onClick={() => openCreateMode("temporary")}
         >
           + Quick temporary hiker
         </Button>
         <Button
           type="button"
           variant="light"
-          onClick={() =>
-            setCreateMode((mode) => (mode === "full" ? "none" : "full"))
-          }
+          disabled={hasSelectedHiker}
+          onClick={() => openCreateMode("full")}
         >
           + Create full hiker account
         </Button>
@@ -206,15 +214,28 @@ function HikerLookupPanel({
           }}
         >
           <Stack gap="xs">
-            <Text size="sm">
-              <Text component="span" fw={700}>
-                Selected hiker:
-              </Text>{" "}
-              {selectedHiker.name} {selectedHiker.surname}{" "}
-              {isTemporaryHiker(selectedHiker)
-                ? "(Temporary profile)"
-                : `(${selectedHiker.email})`}
-            </Text>
+            <Group justify="space-between" align="center" gap="sm" wrap="wrap">
+              <Text size="sm">
+                <Text component="span" fw={700}>
+                  Selected hiker:
+                </Text>{" "}
+                {selectedHiker.name} {selectedHiker.surname}{" "}
+                {isTemporaryHiker(selectedHiker)
+                  ? "(Temporary profile)"
+                  : `(${selectedHiker.email})`}
+              </Text>
+              <Button
+                type="button"
+                variant="subtle"
+                size="xs"
+                onClick={() => {
+                  onSelectHiker(null);
+                  setGeneratedPassword("");
+                }}
+              >
+                Clear
+              </Button>
+            </Group>
             {generatedPassword && (
               <Group align="center" gap="sm" wrap="wrap">
                 <Text size="sm" fw={600}>

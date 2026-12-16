@@ -35,3 +35,12 @@ export function updateReservation(
     update,
   );
 }
+
+export function cancelReservation(
+  reservationId: string,
+): Promise<{ message?: string }> {
+  return requestJSON<{ message?: string }>(
+    `/reservations/${encodeURIComponent(reservationId)}/cancel`,
+    "POST",
+  );
+}

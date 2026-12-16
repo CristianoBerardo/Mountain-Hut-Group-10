@@ -28,3 +28,36 @@ export interface UserRegisterDTO {
   notes?: string;
   emergency_contact?: string;
 }
+
+export interface HikerSearchResultDTO {
+  id: string;
+  firebase_uid: string;
+  name: string;
+  surname: string;
+  email: string;
+  mobile_number: string;
+  notes?: string;
+  emergency_contact?: string;
+  role: string;
+}
+
+export type CreateHikerByEmployeeDTO =
+  | {
+      mode: "temporary";
+      name: string;
+      mobile_number?: string;
+    }
+  | {
+      mode: "full";
+      name: string;
+      surname: string;
+      email: string;
+      mobile_number: string;
+      notes?: string;
+      emergency_contact?: string;
+    };
+
+export interface CreateHikerByEmployeeResponseDTO {
+  hiker: HikerSearchResultDTO;
+  generatedPassword?: string;
+}

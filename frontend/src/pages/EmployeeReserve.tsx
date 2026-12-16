@@ -13,6 +13,7 @@ import { getAvailableSlots } from "../api/slotAPI";
 import type { HikerSearchResultDTO } from "../api/userAPI";
 import "../App.css";
 import Navbar from "../components/Navbar";
+import BookingConfirmModal from "../components/reservations/BookingConfirmModal";
 import HikerLookupPanel from "../components/reservations/HikerLookupPanel";
 import MealSlotDetailsPanel from "../components/reservations/MealSlotDetailsPanel";
 import ReservationConfirmationCard from "../components/reservations/ReservationConfirmationCard";
@@ -23,6 +24,7 @@ import "../styles/BookTable.css";
 import {
   buildAllergenPayload,
   buildPreferencesPayload,
+  type PartyRequirement,
 } from "../utils/dietaryRequirements";
 import {
   formatDay,
@@ -57,6 +59,12 @@ function EmployeeReserve() {
   const [bookingResult, setBookingResult] = useState<BookingResult | null>(
     null,
   );
+  const [confirmation, setConfirmation] = useState<{
+    hiker: HikerSearchResultDTO;
+    slot: AvailableSlotDTO;
+    partySize: number;
+    requirements: PartyRequirement[];
+  } | null>(null);
 
   const {
     requirements,
@@ -74,12 +82,17 @@ function EmployeeReserve() {
       .finally(() => setLoadingSlots(false));
   }, []);
 
-  const bookableSlots = slots.filter((s) => isEmployeeBookable(s));
+  const employeeSlots = slots.filter((s) => isEmployeeBookable(s));
+  const bookableSlots = employeeSlots.filter((s) => s.available_seats > 0);
   const availableDays = [...new Set(bookableSlots.map((s) => s.date))].sort(
     (a, b) => a.localeCompare(b),
   );
-  const daySlots = bookableSlots.filter((s) => s.date === selectedDay);
+  const daySlots = employeeSlots.filter((s) => s.date === selectedDay);
   const selectedSlot = daySlots.find((s) => s.meal_slot_id === selectedSlotId);
+
+  const size = Number(partySize);
+  const validSize = Number.isInteger(size) && size > 0;
+  const tooMany = !!selectedSlot && validSize && size > selectedSlot.available_seats;
 
   async function handleReserve(e: React.FormEvent) {
     e.preventDefault();
@@ -94,32 +107,98 @@ function EmployeeReserve() {
       return;
     }
 
-    const size = Number(partySize);
-    if (!Number.isInteger(size) || size <= 0) {
+    if (!validSize) {
       setBookingError("Party size must be a positive integer.");
       return;
     }
 
+    if (selectedSlot.available_seats <= 0) {
+      setBookingError("This meal slot is full. Please choose another time.");
+      return;
+    }
+
+    if (tooMany) {
+      setBookingError(
+        `Only ${selectedSlot.available_seats} seats are available for this slot.`,
+      );
+      return;
+    }
+
+    for (const requirement of requirements) {
+      const requirementCount = Number(requirement.peopleCount);
+      if (!Number.isInteger(requirementCount) || requirementCount <= 0) {
+        setBookingError(
+          "Please enter a valid number of people for every requirement.",
+        );
+        return;
+      }
+      if (requirement.hasAllergies && requirement.allergens.length === 0) {
+        setBookingError(
+          "Please select at least one allergen when allergy care is checked.",
+        );
+        return;
+      }
+      if (!requirement.hasAllergies && !requirement.description.trim()) {
+        setBookingError("Please describe every dietary requirement.");
+        return;
+      }
+    }
+
+    const allergenCombos = requirements
+      .filter((r) => r.hasAllergies && r.allergens.length > 0)
+      .map((r) => [...r.allergens].sort((a, b) => a.localeCompare(b)).join(","));
+    if (allergenCombos.some((c, i) => allergenCombos.indexOf(c) !== i)) {
+      setBookingError(
+        "Two requirements have the exact same allergens. Please combine them into one.",
+      );
+      return;
+    }
+
+    const requirementsPeople = requirements.reduce(
+      (sum, requirement) => sum + Number(requirement.peopleCount),
+      0,
+    );
+    if (requirementsPeople > size) {
+      setBookingError(
+        "The people covered by dietary requirements cannot exceed party size.",
+      );
+      return;
+    }
+
+    setConfirmation({
+      hiker: selectedHiker,
+      slot: selectedSlot,
+      partySize: size,
+      requirements,
+    });
+  }
+
+  async function confirmReservation() {
+    if (!confirmation || submitting) return;
+
     setSubmitting(true);
+    setBookingError("");
     try {
       const response = await createReservation({
-        hiker_id: selectedHiker.id,
-        meal_slot_id: selectedSlot.meal_slot_id,
-        party_size: size,
-        allergens: buildAllergenPayload(requirements),
-        preferences: buildPreferencesPayload(requirements),
+        hiker_id: confirmation.hiker.id,
+        meal_slot_id: confirmation.slot.meal_slot_id,
+        party_size: confirmation.partySize,
+        allergens: buildAllergenPayload(confirmation.requirements),
+        preferences: buildPreferencesPayload(confirmation.requirements),
       });
 
       setBookingResult({
-        hiker: selectedHiker,
-        slot: selectedSlot,
-        partySize: size,
+        hiker: confirmation.hiker,
+        slot: confirmation.slot,
+        partySize: confirmation.partySize,
         tables: response.tables,
       });
+      setConfirmation(null);
       resetRequirements();
       const updated = await getAvailableSlots();
       setSlots(updated);
     } catch (err) {
+      setConfirmation(null);
       setBookingError(serverMessage(err));
     } finally {
       setSubmitting(false);
@@ -227,21 +306,39 @@ function EmployeeReserve() {
                   setBookingError("");
                 }}
                 selectedSlotId={selectedSlotId}
-                slotOptions={daySlots.map((s) => ({
-                  value: s.meal_slot_id,
-                  label: `${formatTimeRange(s)} (${s.available_seats} seats left)`,
-                }))}
+                slotOptions={daySlots.map((s) => {
+                  const full = s.available_seats <= 0;
+                  return {
+                    value: s.meal_slot_id,
+                    label: full
+                      ? `${formatTimeRange(s)} (full)`
+                      : `${formatTimeRange(s)} (${s.available_seats} seats left)`,
+                    disabled: full,
+                  };
+                })}
                 onSelectSlot={(slotId) => {
                   setSelectedSlotId(slotId);
                   setBookingError("");
                 }}
                 partySize={partySize}
                 maxPartySize={selectedSlot?.available_seats}
+                partySizeHint={
+                  selectedSlot ? (
+                    <Text
+                      size="xs"
+                      fw={tooMany ? 600 : 400}
+                      c={tooMany ? "red" : "var(--mh-text-muted)"}
+                    >
+                      {selectedSlot.available_seats} seats free at this time.
+                    </Text>
+                  ) : undefined
+                }
                 onChangePartySize={(value) => {
                   setPartySize(value);
                   setBookingError("");
                 }}
                 requirements={requirements}
+                maxRequirementPeople={validSize ? size : undefined}
                 onAddRequirement={addRequirement}
                 onUpdateRequirement={updateRequirement}
                 onToggleAllergen={toggleAllergen}
@@ -249,11 +346,28 @@ function EmployeeReserve() {
                 error={bookingError}
                 submitLabel="Confirm reservation"
                 submitting={submitting}
+                submitDisabled={submitting || loadingSlots || tooMany}
               />
             </Stack>
           </Paper>
         )}
       </Container>
+
+      <BookingConfirmModal
+        opened={confirmation !== null}
+        title="Confirm reservation"
+        hikerLabel={
+          confirmation
+            ? `Hiker: ${confirmation.hiker.name} ${confirmation.hiker.surname}`.trim()
+            : undefined
+        }
+        slot={confirmation?.slot ?? null}
+        partySize={confirmation?.partySize ?? 0}
+        requirements={confirmation?.requirements ?? []}
+        submitting={submitting}
+        onClose={() => setConfirmation(null)}
+        onConfirm={() => void confirmReservation()}
+      />
     </Box>
   );
 }
