@@ -3,6 +3,7 @@ import { adminAuth } from "../config/firebaseAdmin";
 import {
   AppError,
   InternalServerError,
+  PasswordResetRequiredError,
   TokenMissingOrInvalidError,
 } from "../errors/AppError";
 
@@ -30,7 +31,11 @@ export async function authenticateToken(
       throw new TokenMissingOrInvalidError();
     }
 
-    res.locals.user = await adminAuth.verifyIdToken(match[1]);
+    const decoded = await adminAuth.verifyIdToken(match[1]);
+    if (decoded.requirePasswordReset === true) {
+      throw new PasswordResetRequiredError();
+    }
+    res.locals.user = decoded;
     next();
   } catch (error) {
     if (error instanceof AppError) {

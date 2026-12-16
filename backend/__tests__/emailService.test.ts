@@ -1,6 +1,7 @@
 import { getEmailConfiguration } from "../config/emailClient";
 import { ReservationEmailDetails } from "../models/dto/ReservationEmailDTO";
 import {
+    sendPasswordResetEmail,
     sendReservationConfirmation,
     sendReservationUpdate,
 } from "../services/emailService";
@@ -187,5 +188,41 @@ describe("EmailService - Reservation Update (US6 Unit Tests)", () => {
         await expect(
             sendReservationUpdate("mario@example.com", mockDetails)
         ).rejects.toThrow("SMTP Connection Refused");
+    });
+});
+
+describe("EmailService - Password Reset", () => {
+    let mockSendMail: jest.Mock;
+
+    beforeEach(() => {
+        jest.clearAllMocks();
+        mockSendMail = jest.fn().mockResolvedValue({ accepted: ["mario@example.com"], rejected: [] });
+        (getEmailConfiguration as jest.Mock).mockReturnValue({
+            client: { sendMail: mockSendMail },
+            sender: "reservations.mountainhut10@gmail.com",
+        });
+    });
+
+    test("sends custom HTML and text password reset email with 24-hour notice", async () => {
+        const resetUrl = "http://localhost:5173/reset-password?token=abc123";
+        await sendPasswordResetEmail("mario@example.com", {
+            name: "Mario Rossi",
+            resetUrl,
+        });
+
+        expect(mockSendMail).toHaveBeenCalledTimes(1);
+        const mailOptions = mockSendMail.mock.calls[0][0];
+
+        expect(mailOptions.to).toBe("mario@example.com");
+        expect(mailOptions.from).toEqual({
+            name: "Mountain Hut",
+            address: "reservations.mountainhut10@gmail.com",
+        });
+        expect(mailOptions.subject).toBe("Mountain Hut - Reset Your Password");
+        expect(mailOptions.text).toContain("Dear Mario Rossi,");
+        expect(mailOptions.text).toContain(resetUrl);
+        expect(mailOptions.text).toContain("24 hours");
+        expect(mailOptions.html).toContain(resetUrl);
+        expect(mailOptions.html).toContain("24 hours");
     });
 });

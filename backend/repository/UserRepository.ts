@@ -2,8 +2,10 @@ import { pool } from "../connections/PostgreSQL/database";
 import { InternalServerError, NotFoundError } from "../errors/AppError";
 import { BaseUserDTO } from "../models/dto/BaseUserDTO";
 import { HikerDTO } from "../models/dto/HikerDTO";
+import { uuidv4 } from "../tools/uuidv4";
 import { createHikerDTO, UserDTO } from "../types/UserDTOType";
 import { UserRole } from "../types/UserRole";
+import { buildTemporaryHikerIdentifiers } from "../utils/hikerProfile";
 import { requiredString } from "../utils/requestValidation";
 import { throwRepositoryError } from "./utils/repositoryErrors";
 
@@ -16,7 +18,7 @@ interface UserRow extends BaseUserDTO {
 }
 
 export class UserRepository {
-  constructor() { }
+  constructor() {}
 
   private toUserDTO(row: UserRow): UserDTO {
     const base: BaseUserDTO = {
@@ -191,4 +193,106 @@ export class UserRepository {
     }
   }
 
+  public async searchHikers(query: string): Promise<HikerDTO[]> {
+    try {
+      const term = requiredString(query, "q");
+      const pattern = `%${term}%`;
+      const result = await pool.query<UserRow>(
+        `SELECT * FROM "user"
+         WHERE role = $1
+           AND (
+             name ILIKE $2
+             OR surname ILIKE $2
+             OR email ILIKE $2
+             OR mobile_number ILIKE $2
+           )
+         ORDER BY name ASC, surname ASC
+         LIMIT 20`,
+        [UserRole.HIKER, pattern],
+      );
+
+      return result.rows.map((row) => {
+        const user = this.toUserDTO(row);
+        if (user.role !== UserRole.HIKER) {
+          throw new InternalServerError(
+            "The retrieved user does not have the HIKER role.",
+          );
+        }
+        return user;
+      });
+    } catch (error) {
+      return throwRepositoryError(error, "Unable to search hikers.");
+    }
+  }
+
+  public async createTemporaryHiker({
+    name,
+    mobile_number,
+  }: {
+    name: string;
+    mobile_number?: string;
+  }): Promise<HikerDTO> {
+    try {
+      const cleanName = requiredString(name, "name");
+      const cleanPhone = mobile_number?.trim() ?? "";
+      const tempId = uuidv4();
+      const { firebaseUid, placeholderEmail } =
+        buildTemporaryHikerIdentifiers(tempId);
+
+      const result = await pool.query<UserRow>(
+        `INSERT INTO "user" (
+                firebase_uid,
+                name,
+                surname,
+                email,
+                mobile_number,
+                notes,
+                emergency_contact,
+                role
+            )
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+            RETURNING
+                id,
+                firebase_uid,
+                name,
+                surname,
+                email,
+                mobile_number,
+                notes,
+                emergency_contact,
+                role`,
+        [
+          firebaseUid,
+          cleanName,
+          "",
+          placeholderEmail,
+          cleanPhone,
+          null,
+          null,
+          UserRole.HIKER,
+        ],
+      );
+
+      const row = result.rows[0];
+      if (!row) {
+        throw new InternalServerError(
+          "The database did not return the created temporary hiker.",
+        );
+      }
+
+      const hiker = this.toUserDTO(row);
+      if (hiker.role !== UserRole.HIKER) {
+        throw new InternalServerError(
+          "The created user does not have the HIKER role.",
+        );
+      }
+
+      return hiker;
+    } catch (error) {
+      return throwRepositoryError(
+        error,
+        "Unable to create the temporary hiker profile.",
+      );
+    }
+  }
 }

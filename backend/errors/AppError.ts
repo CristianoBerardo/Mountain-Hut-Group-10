@@ -60,3 +60,11 @@ export class InsufficientCapacityError extends AppError {
     super(409, "INSUFFICIENT_CAPACITY", description);
   }
 }
+
+export class PasswordResetRequiredError extends AppError {
+  constructor(
+    description: string = "You must reset your temporary password before logging in.",
+  ) {
+    super(403, "PASSWORD_RESET_REQUIRED", description);
+  }
+}

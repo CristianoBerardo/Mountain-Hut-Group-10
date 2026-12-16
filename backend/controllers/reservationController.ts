@@ -7,7 +7,11 @@ import {
   sendReservationUpdate,
 } from "../services/emailService";
 import { UserRole } from "../types/UserRole";
-import { assertCanAccessReservation } from "../utils/authorization";
+import {
+  assertCanAccessReservation,
+  isStaffRole,
+} from "../utils/authorization";
+import { isTemporaryHiker } from "../utils/hikerProfile";
 import {
   optionalString,
   positiveInteger,
@@ -106,13 +110,17 @@ export class ReservationController {
 
       assertCanAccessReservation(input.hiker_id, user.id, user.role);
 
-      const result = await this.reservationRepository.createReservation(input);
+      const isStaffBooking = isStaffRole(user.role);
+      const result = await this.reservationRepository.createReservation({
+        ...input,
+        isStaffBooking,
+      });
 
       try {
         const hiker = await this.userRepository.getUserById({
           id: input.hiker_id,
         });
-        if (hiker.role === UserRole.HIKER) {
+        if (hiker.role === UserRole.HIKER && !isTemporaryHiker(hiker)) {
           await sendReservationConfirmation(hiker.email, {
             hikerName: hiker.name,
             hikerSurname: hiker.surname,
@@ -211,7 +219,7 @@ export class ReservationController {
         const hiker = await this.userRepository.getUserById({
           id: reservation.hiker_id,
         });
-        if (hiker.role === UserRole.HIKER) {
+        if (hiker.role === UserRole.HIKER && !isTemporaryHiker(hiker)) {
           await sendReservationUpdate(hiker.email, {
             hikerName: hiker.name,
             hikerSurname: hiker.surname,

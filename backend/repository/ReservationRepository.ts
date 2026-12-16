@@ -99,6 +99,12 @@ function isTwoHoursAhead(slotDate: string, slotStartsAt: string): boolean {
   return diffMs >= 2 * 60 * 60 * 1000;
 }
 
+function isBeforeSlotStart(slotDate: string, slotStartsAt: string): boolean {
+  const hhmm = slotStartsAt.slice(0, 5);
+  const slotStart = new Date(`${slotDate}T${hhmm}:00Z`);
+  return slotStart.getTime() > Date.now();
+}
+
 function isFortyEightHoursAhead(
   slotDate: string,
   slotStartsAt: string,
@@ -252,7 +258,11 @@ export class ReservationRepository {
     hiker_id,
     allergens = [],
     preferences,
-  }: CreateReservationDTO & { hiker_id: string }): Promise<{
+    isStaffBooking = false,
+  }: CreateReservationDTO & {
+    hiker_id: string;
+    isStaffBooking?: boolean;
+  }): Promise<{
     reservation: MealReservationDTO;
     tables: Assignment[];
   }> {
@@ -282,8 +292,13 @@ export class ReservationRepository {
       }
       const slot = slotResult.rows[0];
 
-      //  2-hour rule
-      if (!isTwoHoursAhead(slot.date, slot.starts_at)) {
+      if (isStaffBooking) {
+        if (!isBeforeSlotStart(slot.date, slot.starts_at)) {
+          throw new InvalidRequestError(
+            "Reservations cannot be made after the beginning of the time slot",
+          );
+        }
+      } else if (!isTwoHoursAhead(slot.date, slot.starts_at)) {
         throw new InvalidRequestError(
           "Reservations must be made at least 2 hours in advance",
         );
