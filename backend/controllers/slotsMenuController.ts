@@ -2,6 +2,7 @@ import { NextFunction, Request, Response } from "express";
 import { InvalidRequestError } from "../errors/AppError";
 import { UpdateSlotMenuDTO } from "../models/dto/SlotMenuDTO";
 import { SlotsMenuRepository } from "../repository/SlotsMenuRepository";
+import { validateMenuContent } from "../utils/menuContent";
 import { requestObject, requiredString } from "../utils/requestValidation";
 
 export class SlotsMenuController {
@@ -67,7 +68,7 @@ export class SlotsMenuController {
 
       const update: UpdateSlotMenuDTO = hasMenuId
         ? { menu_id: requiredString(body.menu_id, "menu_id") }
-        : { content: requiredString(body.content, "content") };
+        : { content: validateMenuContent(body.content) };
       const assignment = await this.slotsMenuRepository.updateSlotMenu(
         update,
         meal_slot_id,

@@ -1,6 +1,7 @@
 import { NextFunction, Request, Response } from "express";
 import { MenuRepository } from "../repository/MenuRepository";
-import { requestObject, requiredString } from "../utils/requestValidation";
+import { validateMenuContent } from "../utils/menuContent";
+import { requestObject } from "../utils/requestValidation";
 export class MenuController {
   private readonly menuRepository: MenuRepository;
 
@@ -28,7 +29,7 @@ export class MenuController {
   ): Promise<void> {
     try {
       const body = requestObject(req.body);
-      const content = requiredString(body.content, "content");
+      const content = validateMenuContent(body.content);
 
       const menu = await this.menuRepository.createMenu(content);
       res.status(201).json(menu);
