@@ -5,6 +5,7 @@ import type { MealSlotDetailsDTO } from "../../dto/SlotDTO";
 import type { DiningTableDTO } from "../../dto/TableDTO";
 import { formatDate, formatTime, toDateKey } from "../../utils/slotFormat";
 import NewTableDialog from "./NewTableDialog";
+import SlotMenuSection from './SlotMenuSection';
 
 async function getOperationError(action: () => Promise<unknown>): Promise<string | null> {
     try {
@@ -86,8 +87,8 @@ function SlotDetails({ details, tables, onChanged, onDeleted }: SlotDetailsProps
                 err instanceof Error && err.message === "Internal server error"
                     ? "This slot cannot be deleted, probably because it already has reservations."
                     : err instanceof Error
-                      ? err.message
-                      : "Could not delete slot",
+                        ? err.message
+                        : "Could not delete slot",
             );
             setBusy(false);
             setConfirmDelete(false);
@@ -217,6 +218,11 @@ function SlotDetails({ details, tables, onChanged, onDeleted }: SlotDetailsProps
                     <Plus size={15} /> New table
                 </button>
             </div>
+
+            <SlotMenuSection
+                slotId={slot.id}
+                slotStartTime={`${toDateKey(slot.date)}T${slot.starts_at}Z`}
+            />
 
             {error && (
                 <p className="slots-error" role="alert">

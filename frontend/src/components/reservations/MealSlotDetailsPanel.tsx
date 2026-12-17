@@ -1,5 +1,6 @@
 import {
   Alert,
+  Box,
   Button,
   NumberInput,
   Select,
@@ -7,9 +8,13 @@ import {
   Stack,
   Text,
 } from "@mantine/core";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { ApiError } from "../../api/request";
+import { getSlotMenu } from "../../api/slotAPI";
+import type { MenuDTO } from "../../dto/MenuDTO";
 import type { AllergenType } from "../../dto/ReservationDTO";
 import type { PartyRequirement } from "../../utils/dietaryRequirements";
+import { sanitizeMenuHtml } from "../../utils/menuSanitizer";
 import { formatDay } from "../../utils/slotFormat";
 import BookingCalendar from "../BookingCalendar";
 import DietaryRequirementsSection from "./DietaryRequirementsSection";
@@ -84,6 +89,34 @@ function MealSlotDetailsPanel({
   submitDisabled = false,
   footerNote,
 }: MealSlotDetailsPanelProps) {
+  const [slotMenu, setSlotMenu] = useState<MenuDTO | null>(null);
+
+  useEffect(() => {
+    if (!selectedSlotId) {
+      setSlotMenu(null);
+      return;
+    }
+
+    let active = true;
+    getSlotMenu(selectedSlotId)
+      .then((menu) => {
+        if (active) setSlotMenu(menu);
+      })
+      .catch((err) => {
+        if (!active) return;
+        // Se il backend risponde 404 (nessun menu assegnato) nascondiamo il riquadro
+        if (err instanceof ApiError && err.status === 404) {
+          setSlotMenu(null);
+        } else {
+          setSlotMenu(null);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [selectedSlotId]);
+
   return (
     <SimpleGrid
       cols={{ base: 1, md: 2 }}
@@ -118,6 +151,32 @@ function MealSlotDetailsPanel({
           disabled={!selectedDay}
           data={slotOptions}
         />
+
+        {slotMenu && (
+          <Box
+            p="sm"
+            style={{
+              borderRadius: 10,
+              backgroundColor: "#f4f1ea",
+              border: "1px solid rgba(45, 71, 57, 0.18)",
+            }}
+          >
+            <Text fw={700} size="sm" c="#2d4739" mb={4}>
+              Menu of the Day
+            </Text>
+            <Box
+              className="mh-menu-content"
+              style={{
+                fontSize: "0.88rem",
+                lineHeight: 1.5,
+                color: "#1e2b24",
+              }}
+              dangerouslySetInnerHTML={{
+                __html: sanitizeMenuHtml(slotMenu.content),
+              }}
+            />
+          </Box>
+        )}
 
         <Stack gap={4}>
           <NumberInput
