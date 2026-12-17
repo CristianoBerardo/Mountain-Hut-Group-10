@@ -1,4 +1,4 @@
-const ALLOWED_TAGS = new Set(['P', 'BR', 'STRONG', 'B', 'EM', 'I', 'UL', 'OL', 'LI', 'DIV']);
+const ALLOWED_TAGS = new Set(['P', 'BR', 'STRONG', 'B', 'EM', 'I', 'UL', 'OL', 'LI']);
 
 export function sanitizeMenuHtml(dirtyHtml: string): string {
     if (!dirtyHtml) return '';
@@ -23,6 +23,15 @@ export function sanitizeMenuHtml(dirtyHtml: string): string {
         }
     }
 
+    function normalizeDivs(root: HTMLElement): void {
+        root.querySelectorAll("div").forEach((div) => {
+            const p = root.ownerDocument.createElement("p");
+            while (div.firstChild) p.appendChild(div.firstChild);
+            div.replaceWith(p);
+        });
+    }
+
+    normalizeDivs(doc.body);
     cleanNode(doc.body);
     return doc.body.innerHTML;
 }

@@ -129,3 +129,7 @@ code {
   padding-left: 1.4rem;
   list-style-type: circle;
 }
+
+.mh-menu-content p {
+  margin: 0.25rem 0;
+}

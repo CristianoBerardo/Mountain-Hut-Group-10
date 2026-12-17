@@ -9,6 +9,24 @@ interface MenuRichTextEditorProps {
     placeholder?: string;
 }
 
+function unwrap(el: Element) {
+    const parent = el.parentNode;
+    if (!parent) return;
+    while (el.firstChild) parent.insertBefore(el.firstChild, el);
+    parent.removeChild(el);
+}
+
+// Chrome can emit invalid or unsupported markup while editing
+function normalizeEditorDom(root: HTMLElement) {
+    root.querySelectorAll("blockquote, span, font").forEach(unwrap);
+    root.querySelectorAll("p").forEach((p) => {
+        if (p.querySelector("ul, ol")) unwrap(p);
+    });
+    root.querySelectorAll("*").forEach((el) => {
+        for (const attr of Array.from(el.attributes)) el.removeAttribute(attr.name);
+    });
+}
+
 export default function MenuRichTextEditor({
     value,
     onChange,
@@ -23,19 +41,25 @@ export default function MenuRichTextEditor({
         }
     }, [value]);
 
+    useEffect(() => {
+        document.execCommand("defaultParagraphSeparator", false, "p");
+    }, []);
+
     const execCommand = (command: string) => {
         if (disabled) return;
         editorRef.current?.focus();
         document.execCommand(command, false);
         if (editorRef.current) {
+            normalizeEditorDom(editorRef.current);
             onChange(editorRef.current.innerHTML);
         }
     };
 
     const handleInput = () => {
         if (editorRef.current) {
+            normalizeEditorDom(editorRef.current);
             const html = editorRef.current.innerHTML;
-            const isEmpty = html === "<br>" || html === "<div><br></div>";
+            const isEmpty = html === "<br>" || html === "<div><br></div>" || html === "<p><br></p>";
             onChange(isEmpty ? "" : html);
         }
     };
