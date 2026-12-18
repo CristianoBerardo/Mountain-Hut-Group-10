@@ -12,6 +12,7 @@ import {
     Stack,
     Text,
 } from "@mantine/core";
+import DOMPurify from "dompurify";
 import { Edit3, History, Lock, Save, Trash2, UtensilsCrossed } from "lucide-react";
 import { useEffect, useState } from "react";
 import { createMenu, getMenus } from "../../api/menuAPI";
@@ -81,7 +82,7 @@ export default function SlotMenuSection({ slotId, slotStartTime }: SlotMenuSecti
             }
         }
 
-        loadMenuData();
+        void loadMenuData();
         return () => {
             active = false;
         };
@@ -289,7 +290,7 @@ export default function SlotMenuSection({ slotId, slotStartTime }: SlotMenuSecti
                             lineHeight: 1.6,
                         }}
                         dangerouslySetInnerHTML={{
-                            __html: sanitizeMenuHtml(currentMenu.content),
+                            __html: DOMPurify.sanitize(currentMenu.content),
                         }}
                     />
 

@@ -36,16 +36,35 @@ export function sanitizeMenuHtml(dirtyHtml: string): string {
     return doc.body.innerHTML;
 }
 
+const BLOCK_TAGS = new Set(["BR", "P", "DIV", "LI", "UL", "OL"]);
+
 export function stripHtmlTags(html: string): string {
     if (!html) return "";
-    const withSpaces = html
-        .replace(/<(br|\/p|\/div|\/li|\/ul|\/ol)[^>]*>/gi, " · ")
-        .replace(/<[^>]+>/g, " ");
     const parser = new DOMParser();
-    const doc = parser.parseFromString(withSpaces, "text/html");
-    return (doc.body.textContent || "")
-        .replace(/(\s*·\s*)+/g, " · ")
-        .replace(/^\s*·\s*|\s*·\s*$/g, "")
-        .replace(/\s+/g, " ")
-        .trim();
+    const doc = parser.parseFromString(html, "text/html");
+    const parts: string[] = [];
+
+    function collectText(node: Node): void {
+        if (node.nodeType === Node.TEXT_NODE) {
+            const text = (node.textContent || "").trim();
+            if (text) parts.push(text);
+            return;
+        }
+        if (node.nodeType === Node.ELEMENT_NODE) {
+            const el = node as HTMLElement;
+            const isBlock = BLOCK_TAGS.has(el.tagName);
+            if (isBlock) parts.push("·");
+            node.childNodes.forEach(collectText);
+            if (isBlock) parts.push("·");
+        }
+    }
+
+    collectText(doc.body);
+
+    return parts
+        .join(" ")
+        .split("·")
+        .map((segment) => segment.trim())
+        .filter(Boolean)
+        .join(" · ");
 }

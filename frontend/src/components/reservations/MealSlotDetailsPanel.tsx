@@ -8,13 +8,12 @@ import {
   Stack,
   Text,
 } from "@mantine/core";
+import DOMPurify from "dompurify";
 import { useEffect, useState, type ReactNode } from "react";
-import { ApiError } from "../../api/request";
 import { getSlotMenu } from "../../api/slotAPI";
 import type { MenuDTO } from "../../dto/MenuDTO";
 import type { AllergenType } from "../../dto/ReservationDTO";
 import type { PartyRequirement } from "../../utils/dietaryRequirements";
-import { sanitizeMenuHtml } from "../../utils/menuSanitizer";
 import { formatDay } from "../../utils/slotFormat";
 import BookingCalendar from "../BookingCalendar";
 import DietaryRequirementsSection from "./DietaryRequirementsSection";
@@ -93,7 +92,6 @@ function MealSlotDetailsPanel({
 
   useEffect(() => {
     if (!selectedSlotId) {
-      setSlotMenu(null);
       return;
     }
 
@@ -102,20 +100,16 @@ function MealSlotDetailsPanel({
       .then((menu) => {
         if (active) setSlotMenu(menu);
       })
-      .catch((err) => {
-        if (!active) return;
-        // Se il backend risponde 404 (nessun menu assegnato) nascondiamo il riquadro
-        if (err instanceof ApiError && err.status === 404) {
-          setSlotMenu(null);
-        } else {
-          setSlotMenu(null);
-        }
+      .catch(() => {
+        if (active) setSlotMenu(null);
       });
 
     return () => {
       active = false;
     };
   }, [selectedSlotId]);
+
+  const visibleMenu = selectedSlotId ? slotMenu : null;
 
   return (
     <SimpleGrid
@@ -152,7 +146,7 @@ function MealSlotDetailsPanel({
           data={slotOptions}
         />
 
-        {slotMenu && (
+        {visibleMenu && (
           <Box
             p="sm"
             style={{
@@ -172,7 +166,7 @@ function MealSlotDetailsPanel({
                 color: "#1e2b24",
               }}
               dangerouslySetInnerHTML={{
-                __html: sanitizeMenuHtml(slotMenu.content),
+                __html: DOMPurify.sanitize(visibleMenu.content),
               }}
             />
           </Box>
