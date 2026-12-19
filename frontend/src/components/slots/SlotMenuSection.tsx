@@ -235,7 +235,7 @@ export default function SlotMenuSection({ slotId, slotStartTime }: SlotMenuSecti
                     {previousMenuOptions.length > 0 && (
                         <Select
                             label="Reuse a previous menu (optional)"
-                            placeholder="Write from scratch"
+                            placeholder="Choose a previously created menu"
                             clearable
                             leftSection={<History size={16} color="#2d4739" />}
                             data={previousMenuOptions}

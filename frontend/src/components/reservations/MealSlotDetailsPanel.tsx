@@ -146,29 +146,37 @@ function MealSlotDetailsPanel({
           data={slotOptions}
         />
 
-        {visibleMenu && (
+        {selectedSlotId && (
           <Box
             p="sm"
             style={{
               borderRadius: 10,
               backgroundColor: "#f4f1ea",
-              border: "1px solid rgba(45, 71, 57, 0.18)",
+              border: visibleMenu
+                ? "1px solid rgba(45, 71, 57, 0.18)"
+                : "1px dashed rgba(45, 71, 57, 0.22)",
             }}
           >
-            <Text fw={700} size="sm" c="#2d4739" mb={4}>
+            <Text fw={700} size="sm" c="#2d4739" mb={visibleMenu ? 4 : 0}>
               Menu of the Day
             </Text>
-            <Box
-              className="mh-menu-content"
-              style={{
-                fontSize: "0.88rem",
-                lineHeight: 1.5,
-                color: "#1e2b24",
-              }}
-              dangerouslySetInnerHTML={{
-                __html: DOMPurify.sanitize(visibleMenu.content),
-              }}
-            />
+            {visibleMenu ? (
+              <Box
+                className="mh-menu-content"
+                style={{
+                  fontSize: "0.88rem",
+                  lineHeight: 1.5,
+                  color: "#1e2b24",
+                }}
+                dangerouslySetInnerHTML={{
+                  __html: DOMPurify.sanitize(visibleMenu.content),
+                }}
+              />
+            ) : (
+              <Text size="xs" c="dimmed" mt={2}>
+                No menu has been defined for this slot yet.
+              </Text>
+            )}
           </Box>
         )}
 
