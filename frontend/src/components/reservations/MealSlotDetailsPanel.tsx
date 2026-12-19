@@ -1,5 +1,6 @@
 import {
   Alert,
+  Box,
   Button,
   NumberInput,
   Select,
@@ -7,7 +8,10 @@ import {
   Stack,
   Text,
 } from "@mantine/core";
-import type { ReactNode } from "react";
+import DOMPurify from "dompurify";
+import { useEffect, useState, type ReactNode } from "react";
+import { getSlotMenu } from "../../api/slotAPI";
+import type { MenuDTO } from "../../dto/MenuDTO";
 import type { AllergenType } from "../../dto/ReservationDTO";
 import type { PartyRequirement } from "../../utils/dietaryRequirements";
 import { formatDay } from "../../utils/slotFormat";
@@ -84,6 +88,29 @@ function MealSlotDetailsPanel({
   submitDisabled = false,
   footerNote,
 }: MealSlotDetailsPanelProps) {
+  const [slotMenu, setSlotMenu] = useState<MenuDTO | null>(null);
+
+  useEffect(() => {
+    if (!selectedSlotId) {
+      return;
+    }
+
+    let active = true;
+    getSlotMenu(selectedSlotId)
+      .then((menu) => {
+        if (active) setSlotMenu(menu);
+      })
+      .catch(() => {
+        if (active) setSlotMenu(null);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [selectedSlotId]);
+
+  const visibleMenu = selectedSlotId ? slotMenu : null;
+
   return (
     <SimpleGrid
       cols={{ base: 1, md: 2 }}
@@ -118,6 +145,40 @@ function MealSlotDetailsPanel({
           disabled={!selectedDay}
           data={slotOptions}
         />
+
+        {selectedSlotId && (
+          <Box
+            p="sm"
+            style={{
+              borderRadius: 10,
+              backgroundColor: "#f4f1ea",
+              border: visibleMenu
+                ? "1px solid rgba(45, 71, 57, 0.18)"
+                : "1px dashed rgba(45, 71, 57, 0.22)",
+            }}
+          >
+            <Text fw={700} size="sm" c="#2d4739" mb={visibleMenu ? 4 : 0}>
+              Menu of the Day
+            </Text>
+            {visibleMenu ? (
+              <Box
+                className="mh-menu-content"
+                style={{
+                  fontSize: "0.88rem",
+                  lineHeight: 1.5,
+                  color: "#1e2b24",
+                }}
+                dangerouslySetInnerHTML={{
+                  __html: DOMPurify.sanitize(visibleMenu.content),
+                }}
+              />
+            ) : (
+              <Text size="xs" c="dimmed" mt={2}>
+                No menu has been defined for this slot yet.
+              </Text>
+            )}
+          </Box>
+        )}
 
         <Stack gap={4}>
           <NumberInput
