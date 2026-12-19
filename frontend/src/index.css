@@ -109,3 +109,27 @@ code {
   padding: 4px 8px;
   background: var(--code-bg);
 }
+
+.mh-menu-content {
+  text-align: left;
+}
+
+.mh-menu-content:empty::before {
+  content: attr(data-placeholder);
+  color: #8c9690;
+  pointer-events: none;
+}
+
+.mh-menu-content ul {
+  padding-left: 1.4rem;
+  margin: 0.35rem 0;
+}
+
+.mh-menu-content ul ul {
+  padding-left: 1.4rem;
+  list-style-type: circle;
+}
+
+.mh-menu-content p {
+  margin: 0.25rem 0;
+}
