@@ -57,6 +57,14 @@ router.post(
   slotsController.createMealSlot.bind(slotsController),
 );
 
+// Register static paths before /:id
+router.post(
+  "/repeat-week",
+  authenticateToken,
+  authorizeRole(UserRole.EMPLOYEE, UserRole.WARDEN),
+  slotsController.repeatWeeklySchedule.bind(slotsController),
+);
+
 router.post(
   "/:id/tables",
   authenticateToken,

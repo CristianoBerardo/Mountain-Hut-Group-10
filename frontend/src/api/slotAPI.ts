@@ -7,6 +7,8 @@ import type {
   CreateMealSlotDTO,
   MealSlotDTO,
   MealSlotDetailsDTO,
+    RepeatWeeklyScheduleRequestDTO,
+    RepeatWeeklyScheduleResponseDTO,
 } from "../dto/SlotDTO";
 import { ApiError, requestJSON } from "./request";
 
@@ -104,4 +106,10 @@ export async function removeMenuFromSlot(slotId: string): Promise<void> {
     `/slots/${encodeURIComponent(slotId)}/menu`,
     "DELETE",
   );
+}
+
+export function repeatWeeklySchedule(
+    body: RepeatWeeklyScheduleRequestDTO,
+): Promise<RepeatWeeklyScheduleResponseDTO> {
+    return requestJSON<RepeatWeeklyScheduleResponseDTO>("/slots/repeat-week", "POST", body);
 }

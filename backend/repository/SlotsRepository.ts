@@ -1,3 +1,4 @@
+import { PoolClient } from "pg";
 import { pool } from "../connections/PostgreSQL/database";
 import {
   ConflictError,
@@ -5,8 +6,28 @@ import {
   NotFoundError,
 } from "../errors/AppError";
 import { AvailableDiningTableDTO } from "../models/dto/AvailableTableSlotDTO";
-import { MealSlotDTO } from "../models/dto/MealSlotDTO";
+import {
+  MealSlotDTO,
+  RepeatWeeklyScheduleDTO,
+  RepeatWeeklyScheduleResponseDTO,
+} from "../models/dto/MealSlotDTO";
+import {
+  addDays,
+  DAYS_IN_WEEK,
+  MS_PER_DAY,
+  parseUtcDateMs,
+} from "../utils/dateUtils";
+import { isoDateArray, isoDateString } from "../utils/requestValidation";
+import { validateWeeklyRepeatInputs } from "../utils/weeklySchedule";
 import { throwRepositoryError } from "./utils/repositoryErrors";
+
+type SourceSlotRow = {
+  id: string;
+  date: string;
+  starts_at: string;
+  ends_at: string;
+  table_ids: string[];
+};
 
 export class SlotsRepository {
   /** List meal slots in creation order. */
@@ -24,6 +45,7 @@ export class SlotsRepository {
       );
     }
   }
+
   /** List meal slots from today onwards in creation order. */
   public async getUpcomingMealSlots(): Promise<MealSlotDTO[]> {
     try {
@@ -39,6 +61,7 @@ export class SlotsRepository {
       );
     }
   }
+
   /** Retrieve a meal slot by its database ID. */
   public async getMealSlotById(slotId: string): Promise<MealSlotDTO> {
     try {
@@ -57,6 +80,7 @@ export class SlotsRepository {
       );
     }
   }
+
   /** Retrieve a slot and its table capacities and confirmed bookings. */
   public async getMealSlotDetails(
     slotId: string,
@@ -101,6 +125,7 @@ export class SlotsRepository {
       );
     }
   }
+
   /** Create a meal slot with its configured date and time range. */
   public async createMealSlot(
     mealSlot: Pick<MealSlotDTO, "date" | "starts_at" | "ends_at">,
@@ -125,6 +150,7 @@ export class SlotsRepository {
       );
     }
   }
+
   /** Delete an existing meal slot. */
   public async deleteMealSlot(slotId: string): Promise<{ message: string }> {
     try {
@@ -144,6 +170,7 @@ export class SlotsRepository {
       );
     }
   }
+
   /** Assign an active dining table to a meal slot idempotently. */
   public async addTableToSlot(
     slotId: string,
@@ -157,7 +184,6 @@ export class SlotsRepository {
       throw new InvalidRequestError("dining_table_id is required");
     }
     try {
-      // Verify slot exists
       const slotCheck = await pool.query(
         `SELECT id FROM meal_slot WHERE id = $1`,
         [slotId],
@@ -165,7 +191,6 @@ export class SlotsRepository {
       if (slotCheck.rows.length === 0) {
         throw new NotFoundError("Slot not found");
       }
-      // Verify table exists and is active
       const tableCheck = await pool.query(
         `SELECT id FROM dining_table WHERE id = $1 AND is_active = TRUE`,
         [dining_table_id],
@@ -173,7 +198,6 @@ export class SlotsRepository {
       if (tableCheck.rows.length === 0) {
         throw new NotFoundError("Table not found or inactive");
       }
-      // Insert (idempotent via ON CONFLICT DO NOTHING)
       await pool.query(
         `INSERT INTO slot_table (meal_slot_id, dining_table_id)
        VALUES ($1, $2)
@@ -193,13 +217,13 @@ export class SlotsRepository {
       );
     }
   }
+
   /** Remove a table only when it has no confirmed bookings in the slot. */
   public async removeTableFromSlot(
     slotId: string,
     tableId: string,
   ): Promise<{ message: string }> {
     try {
-      // Rejected if active reservations exist for this table on this slot
       const reservationCheck = await pool.query(
         `SELECT rt.meal_reservation_id
        FROM reservation_table rt
@@ -231,6 +255,167 @@ export class SlotsRepository {
         "Unable to remove the dining table from the meal slot.",
         "Slot already exists",
       );
+    }
+  }
+
+  /**
+   * Replicate a 7-day schedule (slots and active table assignments) across one or more target weeks.
+   * Existing slots in a target week are replaced only when none of them have confirmed reservations.
+   */
+  public async repeatWeeklySchedule({
+    source_week_start,
+    target_week_starts,
+  }: RepeatWeeklyScheduleDTO): Promise<RepeatWeeklyScheduleResponseDTO> {
+    const sourceWeekStart = isoDateString(
+      source_week_start,
+      "source_week_start",
+    );
+    const targetWeekStarts = isoDateArray(
+      target_week_starts,
+      "target_week_starts",
+    );
+    validateWeeklyRepeatInputs(sourceWeekStart, targetWeekStarts);
+
+    let client: PoolClient | undefined;
+    let transactionStarted = false;
+    try {
+      client = await pool.connect();
+      await client.query("BEGIN");
+      transactionStarted = true;
+
+      // Load all slots in the source week along with their active assigned tables.
+      const sourceEnd = addDays(sourceWeekStart, DAYS_IN_WEEK - 1);
+      const sourceResult = await client.query<SourceSlotRow>(
+        `SELECT
+           ms.id,
+           ms.date::text      AS date,
+           ms.starts_at::text AS starts_at,
+           ms.ends_at::text   AS ends_at,
+           COALESCE(
+             ARRAY_AGG(dt.id ORDER BY dt.table_number ASC) FILTER (WHERE dt.id IS NOT NULL),
+             ARRAY[]::uuid[]
+           ) AS table_ids
+         FROM meal_slot ms
+         LEFT JOIN slot_table st ON st.meal_slot_id = ms.id
+         LEFT JOIN dining_table dt ON dt.id = st.dining_table_id AND dt.is_active = TRUE
+         WHERE ms.date >= $1::date AND ms.date <= $2::date
+         GROUP BY ms.id, ms.date, ms.starts_at, ms.ends_at
+         ORDER BY ms.date ASC, ms.starts_at ASC`,
+        [sourceWeekStart, sourceEnd],
+      );
+      if (sourceResult.rows.length === 0) {
+        throw new NotFoundError("No meal slots found for the source week");
+      }
+      const sourceSlots = sourceResult.rows;
+
+      // Find and lock any existing slots across all target weeks.
+      const rangeClauses = targetWeekStarts.map(
+        (_, index) =>
+          `(ms.date >= $${index * 2 + 1}::date AND ms.date <= $${index * 2 + 2}::date)`,
+      );
+      const rangeParams = targetWeekStarts.flatMap((weekStart) => [
+        weekStart,
+        addDays(weekStart, DAYS_IN_WEEK - 1),
+      ]);
+      const existingResult = await client.query<{ id: string }>(
+        `SELECT ms.id
+         FROM meal_slot ms
+         WHERE ${rangeClauses.join(" OR ")}
+         FOR UPDATE OF ms`,
+        rangeParams,
+      );
+      const existingTargetSlotIds = existingResult.rows.map((row) => row.id);
+
+      if (existingTargetSlotIds.length > 0) {
+        // Refuse replacement if any existing target slot has a confirmed reservation.
+        const reservationCheck = await client.query<{ id: string }>(
+          `SELECT mr.id
+           FROM meal_reservation mr
+           WHERE mr.meal_slot_id = ANY($1::uuid[])
+             AND mr.status = 'CONFIRMED'
+           LIMIT 1`,
+          [existingTargetSlotIds],
+        );
+        if (reservationCheck.rows.length > 0) {
+          throw new ConflictError(
+            "Cannot replace existing schedule: confirmed reservations exist in the target week(s)",
+          );
+        }
+
+        // Clear any non-confirmed reservation records, table links, and slots in target weeks.
+        await client.query(
+          `DELETE FROM meal_reservation
+           WHERE meal_slot_id = ANY($1::uuid[]) AND status != 'CONFIRMED'`,
+          [existingTargetSlotIds],
+        );
+        await client.query(
+          `DELETE FROM slot_table WHERE meal_slot_id = ANY($1::uuid[])`,
+          [existingTargetSlotIds],
+        );
+        await client.query(
+          `DELETE FROM meal_slot WHERE id = ANY($1::uuid[])`,
+          [existingTargetSlotIds],
+        );
+      }
+
+      const sourceWeekStartMs = parseUtcDateMs(sourceWeekStart);
+      const createdSlots: MealSlotDTO[] = [];
+
+      for (const targetWeekStart of targetWeekStarts) {
+        for (const src of sourceSlots) {
+          const dayOffset = Math.round(
+            (parseUtcDateMs(src.date) - sourceWeekStartMs) / MS_PER_DAY,
+          );
+          const targetDate = addDays(targetWeekStart, dayOffset);
+
+          const insertedSlot = await client.query<MealSlotDTO>(
+            `INSERT INTO meal_slot (date, starts_at, ends_at, created_at)
+             VALUES ($1::date, $2::time, $3::time, NOW())
+             RETURNING id, date::text AS date, starts_at::text AS starts_at, ends_at::text AS ends_at, created_at`,
+            [targetDate, src.starts_at, src.ends_at],
+          );
+          const createdSlot = insertedSlot.rows[0];
+
+          for (const tableId of src.table_ids) {
+            await client.query(
+              `INSERT INTO slot_table (meal_slot_id, dining_table_id)
+               VALUES ($1, $2)
+               ON CONFLICT DO NOTHING`,
+              [createdSlot.id, tableId],
+            );
+          }
+
+          createdSlots.push(createdSlot);
+        }
+      }
+
+      await client.query("COMMIT");
+      transactionStarted = false;
+
+      return {
+        source_week_start: sourceWeekStart,
+        target_week_starts: targetWeekStarts,
+        replaced_slots_count: existingTargetSlotIds.length,
+        created_slots: createdSlots,
+      };
+    } catch (error) {
+      if (client && transactionStarted) {
+        try {
+          await client.query("ROLLBACK");
+        } catch (rollbackError) {
+          console.error(
+            "Failed to roll back the weekly schedule transaction:",
+            rollbackError,
+          );
+        }
+      }
+      return throwRepositoryError(
+        error,
+        "Unable to repeat the weekly schedule.",
+        "Slot already exists",
+      );
+    } finally {
+      client?.release();
     }
   }
 }

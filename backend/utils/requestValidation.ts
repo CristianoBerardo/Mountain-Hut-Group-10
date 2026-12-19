@@ -68,6 +68,30 @@ export function optionalString(
   return value;
 }
 
+/** Validate a calendar date string in strict YYYY-MM-DD format. */
+export function isoDateString(value: unknown, field: string): string {
+  const date = requiredString(value, field);
+  const parsed = new Date(`${date}T00:00:00.000Z`);
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+    Number.isNaN(parsed.getTime()) ||
+    parsed.toISOString().slice(0, 10) !== date
+  ) {
+    throw new InvalidRequestError(
+      `${field} must be a valid date in YYYY-MM-DD format`,
+    );
+  }
+  return date;
+}
+
+/** Validate a non-empty array of YYYY-MM-DD calendar date strings. */
+export function isoDateArray(value: unknown, field: string): string[] {
+  if (!Array.isArray(value) || value.length === 0) {
+    throw new InvalidRequestError(`${field} must be a non-empty array`);
+  }
+  return value.map((item, index) => isoDateString(item, `${field}[${index}]`));
+}
+
 export function reservationAllergens(
   value: unknown,
   partySize: number,
