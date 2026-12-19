@@ -1,3 +1,4 @@
+import { PoolClient } from "pg";
 import request from "supertest";
 import app from "../app";
 import { pool } from "../connections/PostgreSQL/database";
@@ -395,5 +396,309 @@ describe("DELETE /api/v1/slots/:id (Delete Slot)", () => {
       code: "NOT_FOUND",
       error: "Slot not found",
     });
+  });
+});
+
+describe("POST /api/v1/slots/repeat-week (Repeat Weekly Schedule)", () => {
+  const clientQuery = jest.fn();
+  const release = jest.fn();
+  const client = { query: clientQuery, release };
+  const connectSpy = jest.spyOn(pool, "connect");
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    connectSpy.mockImplementation(() =>
+      Promise.resolve(client as unknown as PoolClient),
+    );
+  });
+
+  it("replicates source week slots and active table assignments across multiple target weeks", async () => {
+    const sourceSlots = [
+      {
+        id: "slot-mon",
+        date: "2026-12-14",
+        starts_at: "12:00:00",
+        ends_at: "14:00:00",
+        table_ids: [tableId],
+      },
+      {
+        id: "slot-wed",
+        date: "2026-12-16",
+        starts_at: "19:00:00",
+        ends_at: "21:00:00",
+        table_ids: [],
+      },
+    ];
+    let insertCounter = 0;
+    clientQuery.mockImplementation(
+      async (sql: string, params: unknown[] = []) => {
+        if (sql.includes("FROM meal_slot ms") && sql.includes("ARRAY_AGG")) {
+          return { rows: sourceSlots };
+        }
+        if (sql.includes("FOR UPDATE OF ms")) {
+          return { rows: [] };
+        }
+        if (sql.includes("INSERT INTO meal_slot")) {
+          insertCounter += 1;
+          return {
+            rows: [
+              {
+                id: `created-${insertCounter}`,
+                date: params[0],
+                starts_at: params[1],
+                ends_at: params[2],
+                created_at: "2026-12-14T18:00:00.000Z",
+              },
+            ],
+          };
+        }
+        return { rows: [] };
+      },
+    );
+
+    const response = await request(app)
+      .post("/api/v1/slots/repeat-week")
+      .send({
+        source_week_start: "2026-12-14",
+        target_week_starts: ["2026-12-21", "2026-12-28"],
+      });
+
+    expect(response.status).toBe(201);
+    expect(response.body).toEqual({
+      source_week_start: "2026-12-14",
+      target_week_starts: ["2026-12-21", "2026-12-28"],
+      replaced_slots_count: 0,
+      created_slots: [
+        {
+          id: "created-1",
+          date: "2026-12-21",
+          starts_at: "12:00:00",
+          ends_at: "14:00:00",
+          created_at: "2026-12-14T18:00:00.000Z",
+        },
+        {
+          id: "created-2",
+          date: "2026-12-23",
+          starts_at: "19:00:00",
+          ends_at: "21:00:00",
+          created_at: "2026-12-14T18:00:00.000Z",
+        },
+        {
+          id: "created-3",
+          date: "2026-12-28",
+          starts_at: "12:00:00",
+          ends_at: "14:00:00",
+          created_at: "2026-12-14T18:00:00.000Z",
+        },
+        {
+          id: "created-4",
+          date: "2026-12-30",
+          starts_at: "19:00:00",
+          ends_at: "21:00:00",
+          created_at: "2026-12-14T18:00:00.000Z",
+        },
+      ],
+    });
+    expect(clientQuery).toHaveBeenCalledWith(
+      expect.stringContaining("INSERT INTO slot_table"),
+      ["created-1", tableId],
+    );
+    expect(clientQuery).toHaveBeenCalledWith(
+      expect.stringContaining("INSERT INTO slot_table"),
+      ["created-3", tableId],
+    );
+    expect(clientQuery).toHaveBeenCalledWith("COMMIT");
+    expect(release).toHaveBeenCalledTimes(1);
+  });
+
+  it("replaces an existing target schedule when it has no confirmed reservations", async () => {
+    const sourceSlots = [
+      {
+        id: "slot-mon",
+        date: "2026-12-14",
+        starts_at: "12:00:00",
+        ends_at: "14:00:00",
+        table_ids: [],
+      },
+    ];
+    clientQuery.mockImplementation(
+      async (sql: string, params: unknown[] = []) => {
+        if (sql.includes("FROM meal_slot ms") && sql.includes("ARRAY_AGG")) {
+          return { rows: sourceSlots };
+        }
+        if (sql.includes("FOR UPDATE OF ms")) {
+          return { rows: [{ id: "old-slot-1" }, { id: "old-slot-2" }] };
+        }
+        if (sql.includes("FROM meal_reservation mr")) {
+          return { rows: [] };
+        }
+        if (sql.includes("INSERT INTO meal_slot")) {
+          return {
+            rows: [
+              {
+                id: "new-slot-1",
+                date: params[0],
+                starts_at: params[1],
+                ends_at: params[2],
+                created_at: "2026-12-14T18:00:00.000Z",
+              },
+            ],
+          };
+        }
+        return { rows: [] };
+      },
+    );
+
+    const response = await request(app)
+      .post("/api/v1/slots/repeat-week")
+      .send({
+        source_week_start: "2026-12-14",
+        target_week_starts: ["2026-12-21"],
+      });
+
+    expect(response.status).toBe(201);
+    expect(response.body.replaced_slots_count).toBe(2);
+    expect(clientQuery).toHaveBeenCalledWith(
+      expect.stringContaining("DELETE FROM slot_table"),
+      [["old-slot-1", "old-slot-2"]],
+    );
+    expect(clientQuery).toHaveBeenCalledWith(
+      expect.stringContaining("DELETE FROM meal_slot"),
+      [["old-slot-1", "old-slot-2"]],
+    );
+    expect(clientQuery).toHaveBeenCalledWith("COMMIT");
+    expect(release).toHaveBeenCalledTimes(1);
+  });
+
+  it("returns 409 Conflict and rolls back when a target week has confirmed reservations", async () => {
+    clientQuery.mockImplementation(async (sql: string) => {
+      if (sql.includes("FROM meal_slot ms") && sql.includes("ARRAY_AGG")) {
+        return {
+          rows: [
+            {
+              id: "slot-mon",
+              date: "2026-12-14",
+              starts_at: "12:00:00",
+              ends_at: "14:00:00",
+              table_ids: [],
+            },
+          ],
+        };
+      }
+      if (sql.includes("FOR UPDATE OF ms")) {
+        return { rows: [{ id: "occupied-slot" }] };
+      }
+      if (sql.includes("FROM meal_reservation mr")) {
+        return { rows: [{ id: "res-1" }] };
+      }
+      return { rows: [] };
+    });
+
+    const response = await request(app)
+      .post("/api/v1/slots/repeat-week")
+      .send({
+        source_week_start: "2026-12-14",
+        target_week_starts: ["2026-12-21", "2026-12-28"],
+      });
+
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({
+      code: "CONFLICT",
+      error:
+        "Cannot replace existing schedule: confirmed reservations exist in the target week(s)",
+    });
+    expect(clientQuery).toHaveBeenCalledWith("ROLLBACK");
+    expect(clientQuery).not.toHaveBeenCalledWith(
+      expect.stringContaining("DELETE FROM meal_slot"),
+      expect.anything(),
+    );
+    expect(clientQuery).not.toHaveBeenCalledWith(
+      expect.stringContaining("INSERT INTO meal_slot"),
+      expect.anything(),
+    );
+    expect(release).toHaveBeenCalledTimes(1);
+  });
+
+  it("returns 404 and rolls back when the source week has no slots", async () => {
+    clientQuery.mockResolvedValue({ rows: [] });
+
+    const response = await request(app)
+      .post("/api/v1/slots/repeat-week")
+      .send({
+        source_week_start: "2026-12-14",
+        target_week_starts: ["2026-12-21"],
+      });
+
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({
+      code: "NOT_FOUND",
+      error: "No meal slots found for the source week",
+    });
+    expect(clientQuery).toHaveBeenCalledWith("ROLLBACK");
+    expect(release).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [
+      { target_week_starts: ["2026-12-21"] },
+      "source_week_start is required",
+    ],
+    [
+      { source_week_start: "2026-02-30", target_week_starts: ["2026-12-21"] },
+      "source_week_start must be a valid date in YYYY-MM-DD format",
+    ],
+    [
+      { source_week_start: "2026-12-14", target_week_starts: [] },
+      "target_week_starts must be a non-empty array",
+    ],
+    [
+      {
+        source_week_start: "2026-12-14",
+        target_week_starts: ["2026-12-16"],
+      },
+      "Target week cannot overlap the source week",
+    ],
+    [
+      {
+        source_week_start: "2026-12-14",
+        target_week_starts: ["2026-12-21", "2026-12-21"],
+      },
+      "Target weeks must not overlap or contain duplicates",
+    ],
+  ])("rejects invalid schedule repeat payload before DB queries", async (body, error) => {
+    const response = await request(app)
+      .post("/api/v1/slots/repeat-week")
+      .send(body);
+
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ code: "INVALID_REQUEST", error });
+    expect(connectSpy).not.toHaveBeenCalled();
+  });
+
+  it("returns 500 and rolls back on unexpected database failure", async () => {
+    const consoleSpy = jest
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    clientQuery.mockImplementation(async (sql: string) => {
+      if (sql === "BEGIN") return { rows: [] };
+      if (sql === "ROLLBACK") return { rows: [] };
+      throw new Error("DB error");
+    });
+
+    const response = await request(app)
+      .post("/api/v1/slots/repeat-week")
+      .send({
+        source_week_start: "2026-12-14",
+        target_week_starts: ["2026-12-21"],
+      });
+
+    expect(response.status).toBe(500);
+    expect(response.body).toEqual({
+      code: "INTERNAL_SERVER_ERROR",
+      error: "Unable to repeat the weekly schedule.",
+    });
+    expect(clientQuery).toHaveBeenCalledWith("ROLLBACK");
+    expect(release).toHaveBeenCalledTimes(1);
+    consoleSpy.mockRestore();
   });
 });

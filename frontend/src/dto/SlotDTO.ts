@@ -61,3 +61,16 @@ export interface CheckAvailabilityResponseDTO {
   available_seats: number;
   tables: CheckAvailabilityTableDTO[];
 }
+
+// POST /api/v1/slots/repeat-week (MH-09)
+export interface RepeatWeeklyScheduleRequestDTO {
+  source_week_start: string; // 'YYYY-MM-DD'
+  target_week_starts: string[]; // 'YYYY-MM-DD'[]
+}
+
+export interface RepeatWeeklyScheduleResponseDTO {
+  source_week_start: string;
+  target_week_starts: string[];
+  replaced_slots_count: number;
+  created_slots: MealSlotDTO[];
+}
