@@ -80,7 +80,9 @@ describe("Reservation and Table Availability Services", () => {
       // BEGIN
       mockClient.query.mockResolvedValueOnce({});
       // overlap check -> found 1 existing
-      mockClient.query.mockResolvedValueOnce({ rows: [{ id: "existing-res-1" }] });
+      mockClient.query.mockResolvedValueOnce({
+        rows: [{ id: "existing-res-1" }],
+      });
       // ROLLBACK
       mockClient.query.mockResolvedValueOnce({});
 
@@ -234,10 +236,10 @@ describe("Reservation and Table Availability Services", () => {
         occupiedSeats: 2,
         freeSeats: 4,
       });
-      expect(mockClient.query).toHaveBeenCalledWith(
-        expect.any(String),
-        [start, end],
-      );
+      expect(mockClient.query).toHaveBeenCalledWith(expect.any(String), [
+        start,
+        end,
+      ]);
     });
 
     it("returns an empty list when no active tables are found", async () => {

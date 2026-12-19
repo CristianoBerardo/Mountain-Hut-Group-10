@@ -78,7 +78,9 @@ describe("Auth Endpoints (/api/v1/auth)", () => {
   describe("POST /api/v1/auth/login", () => {
     it("logs in successfully as hiker and updates custom claims", async () => {
       poolQuery.mockResolvedValueOnce({ rows: [sampleHikerRow] } as never);
-      (adminAuth.setCustomUserClaims as jest.Mock).mockResolvedValueOnce(undefined);
+      (adminAuth.setCustomUserClaims as jest.Mock).mockResolvedValueOnce(
+        undefined,
+      );
 
       const res = await request(app)
         .post("/api/v1/auth/login")

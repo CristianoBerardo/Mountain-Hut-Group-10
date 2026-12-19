@@ -352,10 +352,9 @@ export class SlotsRepository {
           `DELETE FROM slot_table WHERE meal_slot_id = ANY($1::uuid[])`,
           [existingTargetSlotIds],
         );
-        await client.query(
-          `DELETE FROM meal_slot WHERE id = ANY($1::uuid[])`,
-          [existingTargetSlotIds],
-        );
+        await client.query(`DELETE FROM meal_slot WHERE id = ANY($1::uuid[])`, [
+          existingTargetSlotIds,
+        ]);
       }
 
       const sourceWeekStartMs = parseUtcDateMs(sourceWeekStart);

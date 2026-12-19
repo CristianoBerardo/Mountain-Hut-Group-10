@@ -25,14 +25,15 @@ We use the Sonar way Quality Gate as a reference during code reviews, rather tha
 When a condition fails, authors and reviewers examine the affected code and decide whether to fix the problem within the PR or record it as technical debt, explaining the reason and postponing it.
 
 The metrics used by the Sonar way Quality Gate can be summarized as follows:
-| Metric | Required value |
-| ---------------- | -------------- |
-| Reliability | Rating A |
-| Maintainability | Rating A |
-| Security | Rating A |
-| Security Hotspots Reviewed | 100% |
-| Coverage | >= 80% |
-| Duplicated lines | <= 3% |
+
+| Metric                     | Required value |
+| -------------------------- | -------------- |
+| Reliability                | Rating A       |
+| Maintainability            | Rating A       |
+| Security                   | Rating A       |
+| Security Hotspots Reviewed | 100%           |
+| Coverage                   | >= 80%         |
+| Duplicated lines           | <= 3%          |
 
 ## Technical Debt tracking
 

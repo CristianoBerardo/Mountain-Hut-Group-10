@@ -1,5 +1,5 @@
 export type MealReservationStatus =
-    | "CONFIRMED"
-    | "CANCELLED"
-    | "COMPLETED"
-    | "NO_SHOW";
+  | "CONFIRMED"
+  | "CANCELLED"
+  | "COMPLETED"
+  | "NO_SHOW";
