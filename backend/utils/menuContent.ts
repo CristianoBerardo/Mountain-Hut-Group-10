@@ -9,7 +9,7 @@ export function validateMenuContent(value: unknown): string {
   let hasVisibleText = false;
 
   // Preserve paragraphs, basic formatting and nested lists
-    const sanitizedContent = sanitizeHtml(content, {
+  const sanitizedContent = sanitizeHtml(content, {
     // Paragraph, line break, strong importance, emphasis, bold, italic, bulleted list, numbered list and list item
     allowedTags: ["p", "br", "strong", "em", "b", "i", "ul", "ol", "li"],
     allowedAttributes: {},

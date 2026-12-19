@@ -55,8 +55,6 @@ export async function authenticateToken(
     }
 
     console.error("Token verification failed:", error);
-    next(
-      new InternalServerError("Unable to verify the authentication token."),
-    );
+    next(new InternalServerError("Unable to verify the authentication token."));
   }
 }

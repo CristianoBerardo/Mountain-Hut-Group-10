@@ -54,7 +54,9 @@ describe("Middleware Unit Tests", () => {
     it("verifies ID token and stores user in res.locals", async () => {
       req.headers = { authorization: "Bearer valid-token-abc" };
       const decodedToken = { uid: "user-123", role: UserRole.HIKER };
-      (adminAuth.verifyIdToken as jest.Mock).mockResolvedValueOnce(decodedToken);
+      (adminAuth.verifyIdToken as jest.Mock).mockResolvedValueOnce(
+        decodedToken,
+      );
 
       await authenticateToken(req as Request, res as Response, next);
 
@@ -73,9 +75,7 @@ describe("Middleware Unit Tests", () => {
 
       await authenticateToken(req as Request, res as Response, next);
 
-      expect(next).toHaveBeenCalledWith(
-        expect.any(PasswordResetRequiredError),
-      );
+      expect(next).toHaveBeenCalledWith(expect.any(PasswordResetRequiredError));
       expect(res.locals!.user).toBeUndefined();
     });
 

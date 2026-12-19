@@ -639,10 +639,7 @@ describe("POST /api/v1/slots/repeat-week (Repeat Weekly Schedule)", () => {
   });
 
   it.each([
-    [
-      { target_week_starts: ["2026-12-21"] },
-      "source_week_start is required",
-    ],
+    [{ target_week_starts: ["2026-12-21"] }, "source_week_start is required"],
     [
       { source_week_start: "2026-02-30", target_week_starts: ["2026-12-21"] },
       "source_week_start must be a valid date in YYYY-MM-DD format",
@@ -665,15 +662,18 @@ describe("POST /api/v1/slots/repeat-week (Repeat Weekly Schedule)", () => {
       },
       "Target weeks must not overlap or contain duplicates",
     ],
-  ])("rejects invalid schedule repeat payload before DB queries", async (body, error) => {
-    const response = await request(app)
-      .post("/api/v1/slots/repeat-week")
-      .send(body);
+  ])(
+    "rejects invalid schedule repeat payload before DB queries",
+    async (body, error) => {
+      const response = await request(app)
+        .post("/api/v1/slots/repeat-week")
+        .send(body);
 
-    expect(response.status).toBe(400);
-    expect(response.body).toEqual({ code: "INVALID_REQUEST", error });
-    expect(connectSpy).not.toHaveBeenCalled();
-  });
+      expect(response.status).toBe(400);
+      expect(response.body).toEqual({ code: "INVALID_REQUEST", error });
+      expect(connectSpy).not.toHaveBeenCalled();
+    },
+  );
 
   it("returns 500 and rolls back on unexpected database failure", async () => {
     const consoleSpy = jest
