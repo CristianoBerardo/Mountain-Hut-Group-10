@@ -10,6 +10,7 @@ import {
 } from "@mantine/core";
 import DOMPurify from "dompurify";
 import { useEffect, useState, type ReactNode } from "react";
+import { ApiError } from "../../api/request";
 import { getSlotMenu } from "../../api/slotAPI";
 import type { MenuDTO } from "../../dto/MenuDTO";
 import type { AllergenType } from "../../dto/ReservationDTO";
@@ -88,7 +89,11 @@ function MealSlotDetailsPanel({
   submitDisabled = false,
   footerNote,
 }: MealSlotDetailsPanelProps) {
-  const [slotMenu, setSlotMenu] = useState<MenuDTO | null>(null);
+  const [slotMenu, setSlotMenu] = useState<{
+    slotId: string;
+    menu?: MenuDTO;
+    error?: boolean;
+  } | null>(null);
 
   useEffect(() => {
     if (!selectedSlotId) {
@@ -98,10 +103,15 @@ function MealSlotDetailsPanel({
     let active = true;
     getSlotMenu(selectedSlotId)
       .then((menu) => {
-        if (active) setSlotMenu(menu);
+        if (active) setSlotMenu({ slotId: selectedSlotId, menu });
       })
-      .catch(() => {
-        if (active) setSlotMenu(null);
+      .catch((error: unknown) => {
+        if (active) {
+          setSlotMenu({
+            slotId: selectedSlotId,
+            error: !(error instanceof ApiError && error.status === 404),
+          });
+        }
       });
 
     return () => {
@@ -109,7 +119,8 @@ function MealSlotDetailsPanel({
     };
   }, [selectedSlotId]);
 
-  const visibleMenu = selectedSlotId ? slotMenu : null;
+  const currentMenu = slotMenu?.slotId === selectedSlotId ? slotMenu : null;
+  const visibleMenu = selectedSlotId ? currentMenu?.menu : null;
 
   return (
     <SimpleGrid
@@ -174,7 +185,11 @@ function MealSlotDetailsPanel({
               />
             ) : (
               <Text size="xs" c="dimmed" mt={2}>
-                No menu has been defined for this slot yet.
+                {!currentMenu
+                  ? "Loading menu..."
+                  : currentMenu.error
+                    ? "Unable to load the menu."
+                    : "No menu has been defined for this slot."}
               </Text>
             )}
           </Box>
@@ -189,9 +204,7 @@ function MealSlotDetailsPanel({
             allowDecimal={false}
             placeholder={partySizePlaceholder}
             value={partySize === "" ? "" : Number(partySize)}
-            onChange={(val) =>
-              onChangePartySize(val === "" ? "" : String(val))
-            }
+            onChange={(val) => onChangePartySize(val === "" ? "" : String(val))}
           />
           {partySizeHint}
         </Stack>
