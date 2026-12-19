@@ -1,4 +1,4 @@
-import { CalendarDays, Plus } from "lucide-react";
+import { CalendarDays, Plus, Repeat } from "lucide-react";
 import type { MealSlotDTO } from "../../dto/SlotDTO";
 import { formatDate, formatTime, toDateKey } from "../../utils/slotFormat";
 
@@ -14,9 +14,10 @@ interface SlotListProps {
     selectedId: string | null;
     onSelect: (slotId: string) => void;
     onNew: () => void;
+    onRepeatWeek: () => void;
 }
 
-function SlotList({ slots, capacities, selectedId, onSelect, onNew }: SlotListProps) {
+function SlotList({ slots, capacities, selectedId, onSelect, onNew, onRepeatWeek }: SlotListProps) {
     const sorted = [...slots].sort((a, b) =>
         `${toDateKey(a.date)} ${a.starts_at}`.localeCompare(`${toDateKey(b.date)} ${b.starts_at}`),
     );
@@ -32,9 +33,14 @@ function SlotList({ slots, capacities, selectedId, onSelect, onNew }: SlotListPr
         <aside className="slots-panel slot-list">
             <div className="slot-list-header">
                 <h2>Slots</h2>
-                <button type="button" className="slots-btn primary small" onClick={onNew}>
-                    <Plus size={16} /> New slot
-                </button>
+                <div className="slot-list-actions">
+                    <button type="button" className="slots-btn secondary small" onClick={onRepeatWeek}>
+                        <Repeat size={15} /> Repeat week
+                    </button>
+                    <button type="button" className="slots-btn primary small" onClick={onNew}>
+                        <Plus size={16} /> New slot
+                    </button>
+                </div>
             </div>
 
             {groups.size === 0 && <p className="slots-empty">No slots yet.</p>}

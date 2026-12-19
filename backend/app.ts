@@ -12,6 +12,7 @@ import reservationRoutes from "./routes/reservationRoutes";
 import slotRoutes from "./routes/slotRoutes";
 import tableRoutes from "./routes/tableRoutes";
 import userRoutes from "./routes/userRoutes";
+import menuRoutes from "./routes/menuRoutes";
 
 const allowedOrigins = process.env.CORS_ORIGIN
   ? process.env.CORS_ORIGIN.split(",").map((o) => o.trim())
@@ -38,6 +39,7 @@ app.use("/api/v1/tables", tableRoutes);
 
 app.use("/api/v1/slots", slotRoutes);
 app.use("/api/v1/reservations", reservationRoutes);
+app.use("/api/v1/menus", menuRoutes);
 
 app.get("/api/health", (_req, res) => {
   res.json({ status: "ok" });

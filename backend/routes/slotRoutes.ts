@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { SlotsController } from "../controllers/slotsController";
+import { SlotsMenuController } from "../controllers/slotsMenuController";
 import { SlotsTableController } from "../controllers/slotsTableController";
 import { authenticateToken } from "../middleware/authenticateToken";
 import { authorizeRole } from "../middleware/authorizeRole";
@@ -9,6 +10,7 @@ import { STAFF_ROLES } from "../utils/authorization";
 const router = Router();
 const slotsController = new SlotsController();
 const slotsTableController = new SlotsTableController();
+const slotsMenuController = new SlotsMenuController();
 
 router.get(
   "/availability",
@@ -55,6 +57,14 @@ router.post(
   slotsController.createMealSlot.bind(slotsController),
 );
 
+// Register static paths before /:id
+router.post(
+  "/repeat-week",
+  authenticateToken,
+  authorizeRole(UserRole.EMPLOYEE, UserRole.WARDEN),
+  slotsController.repeatWeeklySchedule.bind(slotsController),
+);
+
 router.post(
   "/:id/tables",
   authenticateToken,
@@ -73,6 +83,37 @@ router.delete(
   authenticateToken,
   authorizeRole(...STAFF_ROLES),
   slotsController.removeTableFromSlot.bind(slotsController),
+);
+
+// Retrieve the menu assigned to the slot
+router.get(
+  "/:id/menu",
+  authenticateToken,
+  slotsMenuController.getSlotMenu.bind(slotsMenuController),
+);
+
+// Assign a menu to a slot id
+router.post(
+  "/:id/menu",
+  authenticateToken,
+  authorizeRole(...STAFF_ROLES),
+  slotsMenuController.assignMenuToSlot.bind(slotsMenuController),
+);
+
+// Modify the menu for the slot
+router.patch(
+  "/:id/menu",
+  authenticateToken,
+  authorizeRole(...STAFF_ROLES),
+  slotsMenuController.updateSlotMenu.bind(slotsMenuController),
+);
+
+// Delete the menu from a slot
+router.delete(
+  "/:id/menu",
+  authenticateToken,
+  authorizeRole(...STAFF_ROLES),
+  slotsMenuController.removeMenuFromSlot.bind(slotsMenuController),
 );
 
 export default router;
