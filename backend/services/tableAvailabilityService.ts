@@ -4,11 +4,11 @@ import { TableAvailability } from "../types/reservationTypes";
 //Calcola la capienza residua di ciascun tavolo per l'intervallo [startsAt, endsAt] tenendo conto di tutte le prenotazioni CONFIRMED che si sovrappongono.
 
 export async function getTablesAvailability(
-    client: PoolClient,
-    startsAt: Date,
-    endsAt: Date
+  client: PoolClient,
+  startsAt: Date,
+  endsAt: Date,
 ): Promise<TableAvailability[]> {
-    const query = `
+  const query = `
     SELECT 
       dt.id AS table_id,
       dt.table_number,
@@ -27,13 +27,13 @@ export async function getTablesAvailability(
     ORDER BY dt.table_number ASC
   `;
 
-    const result = await client.query(query, [startsAt, endsAt]);
+  const result = await client.query(query, [startsAt, endsAt]);
 
-    return result.rows.map((row) => ({
-        tableId: row.table_id,
-        tableNumber: row.table_number,
-        totalCapacity: row.total_capacity,
-        occupiedSeats: row.occupied_seats,
-        freeSeats: row.free_seats,
-    }));
+  return result.rows.map((row) => ({
+    tableId: row.table_id,
+    tableNumber: row.table_number,
+    totalCapacity: row.total_capacity,
+    occupiedSeats: row.occupied_seats,
+    freeSeats: row.free_seats,
+  }));
 }

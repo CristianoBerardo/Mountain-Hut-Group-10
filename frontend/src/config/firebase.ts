@@ -15,7 +15,7 @@ const firebaseConfig = {
   storageBucket: "mountain-hut-group-10.firebasestorage.app",
   messagingSenderId: "338550708358",
   appId: "1:338550708358:web:b4c1c74a52e76ad34c9907",
-  measurementId: "G-9F9KHNM2FM"
+  measurementId: "G-9F9KHNM2FM",
 };
 // Initialize Firebase
 const app = initializeApp(firebaseConfig);

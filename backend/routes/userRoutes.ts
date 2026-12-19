@@ -15,7 +15,6 @@ router.get(
   userController.getUsers.bind(userController),
 );
 
-
 router.get(
   "/search",
   authenticateToken,

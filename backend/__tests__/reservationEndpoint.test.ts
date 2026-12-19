@@ -1560,7 +1560,9 @@ describe("POST /api/v1/reservations/:id/cancel", () => {
         expect.anything(),
       );
 
-      const statements = clientQuery.mock.calls.map(([sql]) => String(sql).trim());
+      const statements = clientQuery.mock.calls.map(([sql]) =>
+        String(sql).trim(),
+      );
       const updateIndex = statements.findIndex((sql) =>
         sql.startsWith("UPDATE meal_reservation"),
       );
@@ -1591,7 +1593,8 @@ describe("POST /api/v1/reservations/:id/cancel", () => {
       expect(response.status).toBe(400);
       expect(response.body).toEqual({
         code: "INVALID_REQUEST",
-        error: "Cannot cancel reservation after the start time of the reservation",
+        error:
+          "Cannot cancel reservation after the start time of the reservation",
       });
       expectNoCancellationWrites();
     },

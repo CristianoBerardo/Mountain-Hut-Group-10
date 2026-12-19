@@ -40,7 +40,9 @@ describe("emailClient config", () => {
   it("throws EmailConfigurationError when file read fails", () => {
     // Reset cached configuration by isolating module
     jest.resetModules();
-    const { getEmailConfiguration: freshGetEmailConfig } = require("../config/emailClient");
+    const {
+      getEmailConfiguration: freshGetEmailConfig,
+    } = require("../config/emailClient");
 
     const freshFs = require("node:fs");
     (freshFs.readFileSync as jest.Mock).mockImplementationOnce(() => {
@@ -54,7 +56,9 @@ describe("emailClient config", () => {
 
   it("throws EmailConfigurationError when file is not a JSON object", () => {
     jest.resetModules();
-    const { getEmailConfiguration: freshGetEmailConfig } = require("../config/emailClient");
+    const {
+      getEmailConfiguration: freshGetEmailConfig,
+    } = require("../config/emailClient");
 
     const freshFs = require("node:fs");
     (freshFs.readFileSync as jest.Mock).mockReturnValueOnce(
@@ -68,7 +72,9 @@ describe("emailClient config", () => {
 
   it("throws EmailConfigurationError when user field is missing", () => {
     jest.resetModules();
-    const { getEmailConfiguration: freshGetEmailConfig } = require("../config/emailClient");
+    const {
+      getEmailConfiguration: freshGetEmailConfig,
+    } = require("../config/emailClient");
 
     const freshFs = require("node:fs");
     (freshFs.readFileSync as jest.Mock).mockReturnValueOnce(
@@ -82,7 +88,9 @@ describe("emailClient config", () => {
 
   it("throws EmailConfigurationError when app_password field is missing", () => {
     jest.resetModules();
-    const { getEmailConfiguration: freshGetEmailConfig } = require("../config/emailClient");
+    const {
+      getEmailConfiguration: freshGetEmailConfig,
+    } = require("../config/emailClient");
 
     const freshFs = require("node:fs");
     (freshFs.readFileSync as jest.Mock).mockReturnValueOnce(
