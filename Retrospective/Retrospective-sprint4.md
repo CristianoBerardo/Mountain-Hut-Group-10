@@ -52,9 +52,14 @@ sections:
 
 ## QUALITY MEASURES
 
+
+- Unit testing:
+  - Total hours estimated: 2h
+  - Total hours spent: 1h15m
+  - Nr of automated unit test cases: 96
 - Integration testing:
-  - Total hours estimated: 4h
-  - Total hours spent: 2h30m
+  - Total hours estimated: 2h
+  - Total hours spent: 1h15m
 - E2E testing:
   - Total hours estimated: 3h
   - Total hours spent: 2h
@@ -76,9 +81,9 @@ sections:
 
 - What lessons did you learn (both positive and negative) in this sprint?
 
-  - **Positive**: We have realized how important it is to estimate tasks and to be generous with those estimates. We have also realized how important is costant group interation for a better problem solving.
+  - **Positive**: We have realized how important it is to estimate tasks and to be generous with those estimates. We have also realized how important is constant group interaction for a better problem solving.
 
-  - **Negative**: It's better to not understimate frontend because bugs and errors can extend the time required to complete it.
+  - **Negative**: It's better to not underestimate frontend because bugs and errors can extend the time required to complete it.
 
 - Which improvement goals set in the previous retrospective were you able to achieve?
 
@@ -91,4 +96,4 @@ sections:
 
 - One thing you are proud of as a Team!!
 
-  - We are proud of the quality of the code that we were able to reach, respecting the tecnical debt strategy that we had definded in the previous sprint. 
+  - We are proud of the quality of the code that we were able to reach, respecting the technical debt strategy that we had defined in the previous sprint. 
